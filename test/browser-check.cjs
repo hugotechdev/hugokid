@@ -498,7 +498,7 @@ async function main() {
       HK.gameLeft=()=>3600;
       try {
         for (const level of [1,18]) {
-          const episode=EpisodeContent.game('racing',level);
+          const episode=GK.forAge(EpisodeContent.game('racing',level),'racing',level,Store.active());
           const active=new Map();
           const countdown=[];
           window.setTimeout=(fn,ms,...args)=>fn.name==='countdown' ? countdown.push(fn) : savedTimeout(fn,ms,...args);

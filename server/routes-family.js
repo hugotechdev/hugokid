@@ -130,9 +130,9 @@ route('GET', '/api/children/:id/friends', (u, b, req, p) => {
 });
 route('DELETE', '/api/friends/:id', (u, b, req, p) => {
   role(u, 'parent');
-  const f = q.get('SELECT * FROM friends WHERE id = ?', +p.id); if (!f) fail(404, 'Haipo');
+  const f = q.get('SELECT * FROM friends WHERE id = ?', +p.id); if (!f) fail(404, 'Not found.');
   const mine = q.get('SELECT id FROM children WHERE id IN (?, ?) AND parent_id = ?', f.a, f.b, u.id);
-  if (!mine) fail(403, 'Huna ruhusa');
+  if (!mine) fail(403, 'You do not have permission for this.');
   q.run('DELETE FROM friends WHERE id = ?', f.id);
   hub.closeChild(f.a);
   hub.closeChild(f.b);

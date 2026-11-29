@@ -89,7 +89,7 @@ function otherParty(u, ch) {
     if (!c || !c.teacher_id) fail(400, "The child has no class teacher yet");
     return c.teacher_id;
   }
-  if (!ch.parent_id) fail(400, 'Mzazi bado hajaunganishwa');
+  if (!ch.parent_id) fail(400, 'No parent is linked to this child yet.');
   return ch.parent_id;
 }
 route('GET', '/api/children/:id/messages', (u, b, req, p) => {
@@ -149,7 +149,7 @@ route('GET', '/api/children/:id/report', (u, b, req, p) => {
 route('POST', '/api/children/:id/report/ai', async (u, b, req, p) => {
   role(u,'parent');
   const ch = childFor(u, p.id);
-  if (!ai.ready()) fail(400, 'AI ya ripoti haijawekwa kwenye server');
+  if (!ai.ready()) fail(400, 'Report AI is not set up on the server.');
   if (!ai.reserve('user:'+u.id)) fail(429,'Please try the AI again later.');
   const stats = childStats(ch);
   const text = await ai.childReport({ name: ch.name, stats });

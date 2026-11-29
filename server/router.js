@@ -21,11 +21,11 @@ const need = (v, msg) => { if (!['string', 'number'].includes(typeof v) || Strin
 const J = s => { try { return JSON.parse(s || 'null'); } catch (e) { return null; } };
 const now = () => Date.now();
 
-function role(u, ...roles) { if (!u) fail(401, "Sign in first"); if (!roles.includes(u.role)) fail(403, 'Huna ruhusa'); }
+function role(u, ...roles) { if (!u) fail(401, "Sign in first"); if (!roles.includes(u.role)) fail(403, 'You do not have permission for this.'); }
 function classFor(u, classId) {
   role(u, 'superadmin', 'school_admin', 'teacher');
   const c = q.get('SELECT * FROM classes WHERE id = ?', +classId);
-  if (!c) fail(404, 'Darasa halipo');
+  if (!c) fail(404, 'Class not found.');
   if (u.role === 'superadmin') return c;
   if (c.school_id !== u.school_id) fail(403, "You don't have access to this class");
   if (u.role === 'teacher' && c.teacher_id !== u.id) fail(403, "Not your class");

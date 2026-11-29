@@ -27,13 +27,19 @@ function reserve(scope,limit=24) {
   usage.set(scope,account); usage.set('global',global);
   return true;
 }
+/* Applies to every AI request in HUGO KID, whatever screen it comes from: the readers are children, parents and teachers in Tanzania. */
+const CHILD_CONTENT = 'Content rules for HUGO KID, a learning app for children in Tanzania: keep everything suitable for primary-school children and in line with the family, cultural and religious values of Tanzanian homes and schools. '
+  + 'Do not include romantic relationships, dating, love stories or sexual topics of any kind. Present families as children with their parents, grandparents, brothers and sisters. '
+  + 'No violence, horror, alcohol, drugs, smoking, gambling, rude words or mocking any religion, tribe or group. '
+  + 'If a request asks for any of this, do not produce it; give a short, kind suggestion for a learning topic instead.';
 async function ask({ system, text, images = [], max = 900 }) {
+  system = CHILD_CONTENT + (system ? '\n' + system : '');
   try { return await providerRequest({system,text,images,max}); }
   catch { throw new (require('./router').HttpError)(502,'The AI provider could not complete the request.'); }
 }
 async function providerRequest({ system, text, images, max }) {
   const c = cfg();
-  if (!c.key) throw new Error('AI haijawekwa kwenye server');
+  if (!c.key) throw new Error('AI is not set up on the server.');
   const model = c.model || DEF[c.provider];
   const imgs = images.map(d => { const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(d) || []; return { mime: m[1] || 'image/jpeg', data: m[2] || '' }; }).filter(i => i.data);
   const signal = AbortSignal.timeout(20_000);
@@ -76,25 +82,25 @@ async function generate({ task, level, subject, topic, count = 5, lang = 'Englis
   if (task === 'quiz') {
     return askJSON({
       system: TEACHER_SYS, max: 2500,
-      text: `Tengeneza maswali ${n} ya ${subject || 'somo'} kwa ${level || 'darasa la msingi'}, mada: "${topic}". Lugha: ${lang}.
-Changanya aina hizi: "mcq" (chaguo 3-4), "short" (jibu fupi), "math" (jibu la namba). Rudisha:
-[{"type":"mcq","q":"swali","options":["a","b","c"],"answer":0,"points":1},{"type":"short","q":"...","answer":"jibu|jibu mbadala","points":1},{"type":"math","q":"...","answer":"12","points":1}]`,
+      text: `Create ${n} ${subject || 'general'} questions for ${level || 'primary school'} on the topic "${topic}". Language: ${lang}.
+Mix these types: "mcq" (3-4 options), "short" (short answer), "math" (numeric answer). Return:
+[{"type":"mcq","q":"question","options":["a","b","c"],"answer":0,"points":1},{"type":"short","q":"...","answer":"answer|other accepted answer","points":1},{"type":"math","q":"...","answer":"12","points":1}]`,
     });
   }
   const txt = await ask({
     system: TEACHER_SYS, max: 1800,
-    text: `Tengeneza worksheet ya ${subject || 'somo'} kwa ${level || 'darasa la msingi'}, mada: "${topic}", maswali ${n}, lugha: ${lang}. Anza na maelekezo mafupi kwa mwanafunzi, kisha maswali yenye namba. Usiandike majibu.`,
+    text: `Create a ${subject || 'general'} worksheet for ${level || 'primary school'} on the topic "${topic}" with ${n} questions, in ${lang}. Start with short instructions for the pupil, then numbered questions. Do not write the answers.`,
   });
   return { text: txt };
 }
 
 async function suggest({ homework, images, answersText }) {
   return askJSON({
-    system: TEACHER_SYS + ' Unasahihisha kazi ya mwanafunzi kwa haki na upole. Mwalimu ndiye atathibitisha alama.',
+    system: TEACHER_SYS + ' You mark a pupil\'s work fairly and kindly. The teacher confirms the final mark.',
     images: images.slice(0, 6), max: 600,
-    text: `Homework: "${homework.title}" (${homework.subject || ''}). Maelekezo: ${homework.instructions || '-'}.
-${answersText ? 'Majibu ya mwanafunzi: ' + answersText : 'Angalia kazi ya mwanafunzi kwenye picha.'}
-Toa alama kati ya 0 na ${homework.max_score}. Rudisha {"score": namba, "comment": "maoni mafupi kwa mwalimu (sentensi 2)", "child": "ujumbe mfupi wa kumtia moyo mwanafunzi"}`,
+    text: `Homework: "${homework.title}" (${homework.subject || ''}). Instructions: ${homework.instructions || '-'}.
+${answersText ? 'Pupil answers: ' + answersText : 'Look at the pupil\'s work in the photos.'}
+Give a score from 0 to ${homework.max_score}. Return {"score": number, "comment": "short note for the teacher (2 sentences)", "child": "short encouraging message for the pupil"}. Write in English.`,
   });
 }
 
@@ -102,8 +108,8 @@ async function childReport({ name, stats }) {
   return ask({
     system: 'You are an education adviser writing to a parent in Tanzania. Use clear, kind English.',
     max: 400,
-    text: `Andika ripoti fupi (sentensi 3-4) kuhusu ${name}. Taja anapofanya vizuri, sehemu moja inayohitaji msaada, na pendekezo moja la mazoezi nyumbani wiki hii. Takwimu: ${JSON.stringify(stats)}`,
+    text: `Write a short report (3-4 sentences) about ${name}. Say where they do well, one area that needs help, and one practice idea for home this week. Data: ${JSON.stringify(stats)}`,
   });
 }
 
-module.exports = { reserve, ready, ask, askJSON, generate, suggest, childReport, cfg };
+module.exports = { reserve, ready, ask, askJSON, generate, suggest, childReport, cfg, CHILD_CONTENT };

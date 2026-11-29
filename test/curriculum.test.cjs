@@ -46,15 +46,15 @@ test('six domains have stable question IDs, valid answer choices and linked skil
 test('rejects repeat evidence and retains recent question history when merging devices', () => {
   const id = 'math.number';
   const evidence = Object.fromEntries(Array.from({length:8},(_,i)=>[`${id}:${i+1}`,i+1]));
-  const seen = Object.fromEntries(Array.from({length:42},(_,i)=>[`${id}:${i+1}`,i+1]));
+  const seen = Object.fromEntries(Array.from({length:130},(_,i)=>[`${id}:${i+1}`,i+1]));
   const a = {skills:{[id]:{evidence,wins:{[id+':1']:1},seen}},episodes:{'racing:1':1}};
   const b = {skills:{[id]:{evidence,wins:{[id+':8']:8,'science.living:1':10,[id+':9']:11}}},episodes:{'runner:1':2}};
   const merged = state.merge(a,b);
   assert.equal(Object.keys(merged.skills[id].evidence).length,8);
   assert.equal(Object.keys(merged.skills[id].wins).length,2);
   assert.equal(Object.keys(merged.skills[id].seen).length,state.recentLimit);
-  assert.ok(merged.skills[id].seen[id+':42']);
-  assert.ok(!merged.skills[id].seen[id+':12']);
+  assert.ok(merged.skills[id].seen[id+':130']);
+  assert.ok(!merged.skills[id].seen[id+':30']);
   assert.deepEqual(state.merge(merged,a),merged);
   assert.deepEqual(state.merge(b,a),merged);
   assert.equal(state.mastered(state.merge(a,a).skills[id]),false);

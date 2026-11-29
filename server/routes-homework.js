@@ -56,8 +56,8 @@ function canSeeFile(u, f) {
 }
 route('FILE', '/api/files/:name', (u, b, req, p) => {
   const f = q.get('SELECT * FROM files WHERE name = ?', p.name);
-  if (!f) fail(404, 'Faili halipo');
-  if (!canSeeFile(u, f)) fail(403, 'Huna ruhusa');
+  if (!f) fail(404, 'File not found.');
+  if (!canSeeFile(u, f)) fail(403, 'You do not have permission for this.');
   return { path: path.join(FILES_DIR, f.name), mime: f.mime };
 });
 
@@ -206,7 +206,7 @@ route('POST', '/api/children/:id/submit', async (u, b, req, p) => {
   const h = q.get('SELECT * FROM homework WHERE id = ? AND class_id = ?', +b.homework_id, ch.class_id);
   if (!h) fail(404, "Homework not found");
   const ex = q.get('SELECT * FROM submissions WHERE homework_id = ? AND child_id = ?', h.id, ch.id);
-  if (ex && ex.status === 'marked') fail(409, 'Homework hii imeshasahihishwa');
+  if (ex && ex.status === 'marked') fail(409, 'This homework has already been marked.');
   const pages = imageList(b.pages);
   const answers = Array.isArray(b.answers) ? b.answers.slice(0, 40) : null;
   const validAnswer = value => value==null || (typeof value==='string' && value.length<=4000) || (typeof value==='number' && Number.isFinite(value));
@@ -286,7 +286,7 @@ route('POST', '/api/submissions/:id/ai', async (u, b, req, p) => {
   const s = q.get('SELECT * FROM submissions WHERE id = ?', +p.id); if (!s) fail(404, "Task not found");
   const h = q.get('SELECT * FROM homework WHERE id = ?', s.homework_id);
   classFor(u, h.class_id);
-  if (!ai.ready()) fail(400, 'AI haijawekwa kwenye server. Mwambie msimamizi wa HUGO TECH');
+  if (!ai.ready()) fail(400, 'AI is not set up on the server. Ask the HUGO TECH administrator.');
   if (!ai.reserve('user:'+u.id)) fail(429,'Please try the AI again later.');
   const pages = (J(s.pages) || []).filter(x => typeof x === 'string' && x.startsWith('data:image'));
   const qs = J(h.questions) || []; const ans = J(s.answers);
@@ -339,7 +339,7 @@ route('GET', '/api/classes/:id/results', (u, b, req, p) => {
 
 route('POST', '/api/ai/generate', async (u, b) => {
   role(u, 'school_admin', 'teacher', 'parent');
-  if (!ai.ready()) fail(400, 'AI haijawekwa kwenye server. Mwambie msimamizi wa HUGO TECH');
+  if (!ai.ready()) fail(400, 'AI is not set up on the server. Ask the HUGO TECH administrator.');
   if (!ai.reserve('user:'+u.id)) fail(429,'Please try the AI again later.');
   return ai.generate({ task: b.task === 'worksheet' ? 'worksheet' : 'quiz', level: b.level, subject: b.subject, topic: need(b.topic, "Enter a topic"), count: b.count, lang: b.lang || 'Kiswahili' });
 });
