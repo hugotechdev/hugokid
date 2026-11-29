@@ -89,7 +89,10 @@ class MainActivity : AppCompatActivity() {
                 if (f != null && u != null && f.exists() && f.length() > 0) result = arrayOf(u)
             }
         }
-        cb.onReceiveValue(result)
+        val approved = result?.filter { uri ->
+            uri.scheme == "content" && (uri.authority != "$packageName.files" || uri == cameraUri)
+        }?.toTypedArray()
+        cb.onReceiveValue(approved?.takeIf { it.isNotEmpty() })
     }
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -132,6 +135,7 @@ class MainActivity : AppCompatActivity() {
 
         tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
 
+        WebView.setWebContentsDebuggingEnabled(false)
         web = WebView(this)
         setContentView(web)
 
@@ -144,6 +148,8 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            safeBrowsingEnabled = true
             allowFileAccess = false
             allowContentAccess = true
             textZoom = 100
@@ -158,7 +164,8 @@ class MainActivity : AppCompatActivity() {
             ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                return request.url.host != "appassets.androidplatform.net"
+                return request.url.scheme != "https" || request.url.host != "appassets.androidplatform.net" ||
+                    request.url.port != -1 || request.url.path?.startsWith("/assets/www/") != true
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -169,6 +176,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR &&
+                    message.sourceId().startsWith("https://appassets.androidplatform.net/assets/www/") &&
+                    message.message().startsWith("[HUGO KID] Assessment failed: ")) {
+                    android.util.Log.e("HugoKidAssessment", message.message())
+                    return true
+                }
+                return super.onConsoleMessage(message)
+            }
+
             override fun onShowFileChooser(
                 webView: WebView,
                 filePathCallback: ValueCallback<Array<Uri>>,
