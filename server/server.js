@@ -29,14 +29,50 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 A.bootstrap();
 router.route('POST','/api/ws/ticket',(u,b,req)=>wsTickets.issue(A.tokenOf(req),b.child_id));
 
-function cors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+const limits = require('./rate-limit');
+/* Only the Android app and this site's own address may call the API from a browser. Extra origins: CORS_ORIGINS="https://a.example,https://b.example". */
+function allowedOrigins(req) {
+  const set = new Set(['https://appassets.androidplatform.net']);
+  for (const value of [process.env.PUBLIC_APP_URL, ...(process.env.CORS_ORIGINS || '').split(',')]) {
+    try { if (value && value.trim()) set.add(new URL(value.trim()).origin); } catch {}
+  }
+  const host = req.headers.host;
+  if (host) {
+    set.add('https://' + host);
+    if (/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)) set.add('http://' + host);
+  }
+  return set;
 }
-function json(res, code, obj) {
-  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+function cors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins(req).has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  res.setHeader('Vary', 'Origin');
+}
+/* Browser protections for every response. */
+const PAGE_POLICY = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' data: blob:",
+  "font-src 'self'", "connect-src 'self' wss: ws:", "frame-src 'none'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "worker-src 'self' blob:"].join('; ');
+function securityHeaders(req, res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+}
+function json(res, code, obj, extra = {}) {
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra });
   res.end(JSON.stringify(obj));
+}
+/* Request bodies: 64 KB before sign-in, 1 MB normally, 30 MB only where worksheets, photos or receipts are sent. */
+const LARGE_BODY = [/^\/api\/homework$/, /^\/api\/children\/\d+\/submit$/, /^\/api\/submissions\/\d+\/review$/, /^\/api\/ai\/assist$/, /^\/api\/billing\/\d+\/pay$/, /^\/api\/children\/\d+\/progress$/, /^\/api\/children\/\d+\/curriculum$/];
+function bodyLimit(req, pathname) {
+  if (!req.headers.authorization) return 64 * 1024;
+  return LARGE_BODY.some(pattern => pattern.test(pathname)) ? 30 * 1024 * 1024 : 1024 * 1024;
 }
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -112,9 +148,8 @@ async function sendFile(req, res, file, mime) {
 const server = http.createServer(async (req, res) => {
   const trace=requestId();
   res.setHeader('X-Request-Id',trace);
-  cors(res);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  cors(req, res);
+  securityHeaders(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
     const url = new URL(req.url, 'http://x');
@@ -131,11 +166,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { ok: true });
+      /* Overall ceiling per network address: 600 API requests a minute. */
+      limits.hit('api-ip:' + limits.clientIp(req), 600, 60e3, 'Too many requests. Slow down and try again.');
 
       if (url.pathname === '/api/tts/status' && req.method === 'GET') return json(res, 200, { enabled: tts.ready() });
       if (url.pathname === '/api/tts' && req.method === 'GET') {
         try {
-          const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+          const ip = limits.clientIp(req);
           const f = await tts.file(url.searchParams.get('text') || '', ip, url.searchParams.get('lang') || 'en');
           const st = fs.statSync(f);
           res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': st.size, 'cache-control': 'public, max-age=2592000, immutable' });
@@ -152,7 +189,7 @@ const server = http.createServer(async (req, res) => {
         const f = await router.handle(req, res, null, 'FILE');
         return await sendFile(req, res, f.path, f.mime);
       }
-      const raw = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await readBody(req, 30 * 1024 * 1024) : null;
+      const raw = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await readBody(req, bodyLimit(req, url.pathname)) : null;
       let body = {};
       if (raw?.length) {
         try { body = JSON.parse(raw.toString()); } catch { throw new router.HttpError(400, 'Invalid JSON.'); }
@@ -179,6 +216,7 @@ const server = http.createServer(async (req, res) => {
     const versioned = url.searchParams.has('v') && ext !== '.html';
     const cache = versioned ? 'public, max-age=31536000, immutable' : code ? 'no-cache' : 'public, max-age=604800';
     const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag, 'cache-control': cache, vary: 'accept-encoding' };
+    if (ext === '.html') head['content-security-policy'] = PAGE_POLICY;
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
     const packed = await compressed(file, st, ext, req.headers['accept-encoding']);
     if (packed) {
@@ -194,7 +232,7 @@ const server = http.createServer(async (req, res) => {
     if (e instanceof URIError || e.code === 'ERR_INVALID_URL') return json(res, 400, { error: 'Invalid URL.' });
     if (e instanceof router.HttpError) {
       if (e.code===403 || e.code===413 || e.code===429) securityEvent('request_denied',{requestId:trace,reason:String(e.code)});
-      return json(res, e.code, { error: e.message, access_status: e.accessStatus });
+      return json(res, e.code, { error: e.message, access_status: e.accessStatus }, e.retryAfter ? { 'retry-after': String(e.retryAfter) } : {});
     }
     console.error('[HUGO KID] Request failed:',e.name,typeof e.code==='number'?e.code:'');
     json(res, 500, { error: 'The server could not complete the request.' });

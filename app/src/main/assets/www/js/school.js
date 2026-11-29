@@ -10,7 +10,7 @@ const dash = (el, title, sub, body, back = true, actions = '') => {
   return $('.dash-body', el);
 };
 const loading = '<div class="empty">Inapakia...</div>';
-const errBox = e => `<div class="empty">${esc(e.message)}<br><button class="btn small ghost" onclick="HK.render()" style="margin-top:12px">Try again</button></div>`;
+const errBox = e => `<div class="empty">${esc(e.message)}<br><button class="btn small ghost" data-retry style="margin-top:12px">Try again</button></div>`;
 const pct = v => v == null ? '-' : v + '%';
 const fmtDate = t => t ? new Date(t).toLocaleDateString('sw-TZ', { day: 'numeric', month: 'short' }) : '';
 const statCard = (n, v, ic, col) => `<div class="stat-card" style="--sc:${col}"><span class="sc-ic">${icon(ic, 22)}</span><b>${v ?? '-'}</b><span>${esc(n)}</span></div>`;

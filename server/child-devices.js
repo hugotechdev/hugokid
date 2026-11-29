@@ -53,9 +53,11 @@ route('DELETE','/api/children/:id/device',(u,b,r,p)=>{
 const join = ' FROM child_devices d JOIN children c ON c.id=d.child AND c.parent_id=d.parent JOIN users u ON u.id=d.parent ';
 const fields = 'SELECT d.*,c.name,c.birth,c.color,c.progress,u.access_status ';
 function publicChild(d){return {id:d.child,role:'child',name:d.name,access_status:d.access_status};}
-route('POST','/api/device/link',(_,b)=>{
-  const d=q.get(fields+join+'WHERE d.code=? AND d.expires>?',digest(String(b.code||'').trim().toUpperCase()),Date.now());
-  if (!d || d.access_status!=='active') fail(400,'Invalid or expired link code.');
+route('POST','/api/device/link',(_,b,req)=>{
+  const limits=require('./rate-limit'), key='device-ip:'+limits.clientIp(req);
+  if (limits.blocked(key,15)) fail(429,'Too many wrong codes. Wait 10 minutes and try again.');
+  const d=q.get(fields+join+'WHERE d.code=? AND d.expires>?',digest(String(b.code||'').trim().toUpperCase().slice(0,40)),Date.now());
+  if (!d || d.access_status!=='active') { try { limits.hit(key,15,600e3); } catch {} fail(400,'Invalid or expired link code.'); }
   const token='kid_'+randomBytes(32).toString('hex');
   q.run("UPDATE child_devices SET next_pin=NULL,code=NULL,token=?,seen=?,until_ms=0,requested=0,activity='{}' WHERE child=?",digest(token),Date.now(),d.child);
   require('./hub').closeChild(d.child);

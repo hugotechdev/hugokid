@@ -1,4 +1,5 @@
 const mfa=require('./mfa');
+const limits=require('./rate-limit');
 const {securityEvent}=require('./security-events');
 
 const { db, q } = require('./db');
@@ -17,11 +18,10 @@ function accountContact(body) {
   return { phone, email };
 }
 
-function suppliedPassword(value) {
-  return typeof value === 'string' && value.length >= 6 && value.length <= 128;
-}
+const text = (value, max, message) => { if (typeof value !== 'string' || !value.trim() || value.trim().length > max) fail(400, message); return value.trim(); };
 
-route('POST', '/api/register', (u, b) => {
+route('POST', '/api/register', (u, b, req) => {
+  limits.hit('register:' + limits.clientIp(req), 6, 3600e3, 'Too many new accounts from this network. Try again later.');
   const kind = need(b.kind, "Choose an account type");
   if (!['parent', 'school', 'tutor'].includes(kind)) fail(400, "Invalid type");
   if (b.terms !== TERMS_VERSION) fail(400, "Accept the terms first");
@@ -29,7 +29,7 @@ route('POST', '/api/register', (u, b) => {
   if (typeof name !== 'string' || name.length > 100) fail(400, 'Enter a name of up to 100 characters.');
   const { phone, email } = accountContact(b);
   if (!phone && !email) fail(400, "Enter a phone number or email");
-  if (!suppliedPassword(b.password)) fail(400, 'Choose a password between 6 and 128 characters.');
+  const weak = A.passwordProblem(b.password); if (weak) fail(400, weak);
   if (phone && q.get('SELECT id FROM users WHERE phone = ?', phone)) fail(409, 'This phone number is already registered.');
   if (email && q.get('SELECT id FROM users WHERE email = ?', email)) fail(409, "This email is already registered");
   db.exec('BEGIN IMMEDIATE');
@@ -37,7 +37,7 @@ route('POST', '/api/register', (u, b) => {
     let schoolId = null;
     if (kind !== 'parent') {
       const school = b.school || {};
-      if (['name', 'region', 'district'].some(key => school[key] != null && typeof school[key] !== 'string')) {
+      if (['name', 'region', 'district'].some(key => school[key] != null && (typeof school[key] !== 'string' || school[key].length > 120))) {
         fail(400, 'Enter valid school details.');
       }
       const levels = Array.isArray(school.levels) ? LEVELS.filter(level => school.levels.includes(level)) : [];
@@ -62,10 +62,13 @@ setInterval(() => {
   const cutoff = Date.now() - loginWindow;
   for (const [key, value] of tries) if (value.at <= cutoff) tries.delete(key);
 }, loginWindow).unref();
-route('POST', '/api/login', (u, b) => {
+route('POST', '/api/login', (u, b, req) => {
   if (typeof b.login !== 'string' || b.login.length > 254 || !b.login.trim()) fail(400, 'Enter a phone or email.');
   if (typeof b.password !== 'string' || b.password.length > 128) fail(400, 'Enter a valid password.');
   const login = b.login.replace(/\s+/g, '').toLowerCase();
+  /* One network may fail 30 sign-ins in 15 minutes across all accounts (stops password spraying). */
+  const ipKey = 'login-ip:' + limits.clientIp(req);
+  if (limits.blocked(ipKey, 30)) { securityEvent('login_rate_limited',{severity:'alert'}); fail(429,'Too many sign-in attempts. Try again in 15 minutes.'); }
   const t = tries.get(login) || { n: 0, at: Date.now() };
   if (Date.now() - t.at > loginWindow) { t.n = 0; t.at = Date.now(); }
   if (t.n >= 8) {
@@ -74,6 +77,8 @@ route('POST', '/api/login', (u, b) => {
   }
   const user = q.get('SELECT * FROM users WHERE phone = ? OR lower(email) = ?', login, login);
   if (!user || !A.checkPass(b.password, user.pass)) {
+    if (!user) A.checkPass(b.password, A.DUMMY);
+    try { limits.hit(ipKey, 30, loginWindow); } catch {}
     if (!tries.has(login) && tries.size >= 5000) tries.delete(tries.keys().next().value);
     t.n++; tries.set(login, t);
     securityEvent('login_denied',{actor:user?.id});
@@ -81,9 +86,11 @@ route('POST', '/api/login', (u, b) => {
   }
   let passedMfa=false;
   if(mfa.required(user) && A.accessStatus(user)!=='pending' && !mfa.enrolled(user.id)) {
-    /* mara ya kwanza: admin anawasha MFA mwenyewe kwenye simu yake */
+    /* First sign-in: the administrator sets up an authenticator. After enrolling, set ADMIN_MFA_SELF_SETUP=0
+       so a stolen password can never be used to enroll another phone (use scripts/enroll-admin-mfa.cjs instead). */
+    if(process.env.ADMIN_MFA_SELF_SETUP==='0') fail(403,'An operator must provision your authenticator before you can sign in.');
     tries.delete(login);
-    securityEvent('admin_mfa_setup_started',{actor:user.id});
+    securityEvent('admin_mfa_setup_started',{actor:user.id,severity:'alert'});
     return { mfa_setup: true, ...mfa.beginSetup(user.id), account: user.email || user.phone || '' };
   }
   if(mfa.required(user) && A.accessStatus(user)!=='pending') {
@@ -112,7 +119,7 @@ route('GET', '/api/me', u => { if (!u) fail(401, "Sign in first"); return { user
 route('POST', '/api/password', (u, b, req) => {
   if (!u) fail(401, "Sign in first");
   if (typeof b.old !== 'string' || b.old.length > 128 || !A.checkPass(b.old, u.pass)) fail(400, 'The old password is wrong');
-  if (!suppliedPassword(b.new)) fail(400, 'Choose a password between 6 and 128 characters.');
+  const weak = A.passwordProblem(b.new); if (weak) fail(400, weak);
   db.exec('BEGIN IMMEDIATE');
   try {
     q.run('UPDATE users SET pass = ?, must_change = 0 WHERE id = ?', A.hashPass(b.new), u.id);
@@ -144,7 +151,8 @@ route('GET', '/api/school', u => {
 route('PUT', '/api/school', (u, b) => {
   role(u, 'school_admin');
   const s = q.get('SELECT * FROM schools WHERE id = ?', u.school_id);
-  const levels = Array.isArray(b.levels) ? b.levels.filter(l => typeof l === 'string' && l.trim()).slice(0, 30) : J(s.levels);
+  const levels = Array.isArray(b.levels) ? b.levels.filter(l => typeof l === 'string' && l.trim()).slice(0, 30).map(l => l.slice(0, 60)) : J(s.levels);
+  if (['name', 'region', 'district'].some(key => b[key] != null && (typeof b[key] !== 'string' || b[key].length > 120))) fail(400, 'Enter valid school details.');
   q.run('UPDATE schools SET name = ?, region = ?, district = ?, levels = ? WHERE id = ?', b.name || s.name, b.region ?? s.region, b.district ?? s.district, JSON.stringify(levels), s.id);
   return { ok: true };
 });
@@ -163,7 +171,8 @@ route('GET', '/api/classes', u => {
 });
 route('POST', '/api/classes', (u, b) => {
   role(u, 'school_admin');
-  const level = need(b.level, "Choose a class");
+  const level = text(b.level, 60, "Choose a class");
+  if (b.stream != null && (typeof b.stream !== 'string' || b.stream.length > 40)) fail(400, 'Enter a stream name of up to 40 characters.');
   const teacher = b.teacher_id ? q.get(`SELECT id FROM users WHERE id = ? AND school_id = ? AND role IN ('teacher','school_admin')`, +b.teacher_id, u.school_id) : null;
   if (b.teacher_id && !teacher) fail(400, 'Choose a teacher from this school.');
   const sch = q.get('SELECT type FROM schools WHERE id = ?', u.school_id);
@@ -189,7 +198,7 @@ route('GET', '/api/teachers', u => {
 });
 route('POST', '/api/teachers', (u, b) => {
   role(u, 'school_admin');
-  const name = need(b.name, "Enter the teacher's name");
+  const name = text(b.name, 100, "Enter the teacher's name (up to 100 characters)");
   const { phone, email } = accountContact(b);
   if (!phone && !email) fail(400, "Enter the teacher's phone number or email");
   if (phone && q.get('SELECT id FROM users WHERE phone = ?', phone)) fail(409, 'This phone number is already registered.');
@@ -228,7 +237,7 @@ route('POST', '/api/classes/:id/students', (u, b, req, p) => {
   const c = classFor(u, p.id);
   const names = Array.isArray(b.names) ? b.names : [b.name];
   const out = [];
-  names.map(n => String(n || '').trim()).filter(Boolean).slice(0, 80).forEach(n => {
+  names.map(n => String(n || '').trim().slice(0, 100)).filter(Boolean).slice(0, 80).forEach(n => {
     const lc = uniqueLinkCode();
     const id = q.run('INSERT INTO children(name, birth, school_id, class_id, link_code, created) VALUES (?,?,?,?,?,?)', n, b.birth || null, c.school_id, c.id, lc, now()).lastInsertRowid;
     out.push({ id: Number(id), name: n, link_code: lc });
@@ -240,6 +249,7 @@ route('PUT', '/api/students/:id', (u, b, req, p) => {
   role(u, 'school_admin');
   const ch = childFor(u, p.id);
   if (b.class_id) classFor(u, b.class_id);
+  if (b.name != null && (typeof b.name !== 'string' || b.name.length > 100)) fail(400, 'Enter a name of up to 100 characters.');
   q.run('UPDATE children SET name = ?, class_id = ? WHERE id = ?', b.name || ch.name, b.class_id ? +b.class_id : ch.class_id, ch.id);
   return { ok: true };
 });

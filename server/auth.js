@@ -7,21 +7,42 @@ function hashPass(p) {
   const h = crypto.scryptSync(String(p), salt, 64).toString('hex');
   return salt + ':' + h;
 }
+/* New passwords: 8–128 characters and not one of the most guessed passwords. */
+const COMMON = new Set(['12345678','123456789','1234567890','password','password1','11111111','00000000','12341234','87654321','qwertyui','qwerty123','abcd1234','iloveyou','tanzania','asdfghjk','abc12345','1q2w3e4r','11223344','password123','welcome1','admin123','11112222']);
+function passwordProblem(p) {
+  if (typeof p !== 'string' || p.length < 8 || p.length > 128) return 'Choose a password between 8 and 128 characters.';
+  if (COMMON.has(p.toLowerCase()) || /^(.)\1+$/.test(p)) return 'This password is too easy to guess. Choose another one.';
+  return '';
+}
+/* Same work as a real check, so a missing account takes as long as a wrong password. */
+const DUMMY = hashPass('not-a-real-password');
 function checkPass(p, stored) {
   const [salt, h] = String(stored || '').split(':');
   if (!/^[a-f0-9]{32}$/i.test(salt) || !/^[a-f0-9]{128}$/i.test(h || '')) return false;
   const x = crypto.scryptSync(String(p), salt, 64);
   return crypto.timingSafeEqual(x, Buffer.from(h, 'hex'));
 }
+/* Sessions end after 30 days without use, and always after 180 days. Administrator sessions last 12 hours. */
+const IDLE = 30 * 86400e3, ABSOLUTE = 180 * 86400e3, ADMIN = 12 * 3600e3;
+try { q.run('ALTER TABLE sessions ADD COLUMN last_used INTEGER'); } catch {}
+setInterval(() => {
+  const now = Date.now();
+  q.run('DELETE FROM sessions WHERE created < ? OR COALESCE(last_used, created) < ?', now - ABSOLUTE, now - IDLE);
+}, 3600e3).unref();
 function newToken(userId, mfa=false) {
   const t = crypto.randomBytes(32).toString('hex');
-  q.run('INSERT INTO sessions(token, user_id, created, admin_mfa) VALUES (?,?,?,?)', t, userId, Date.now(),Number(mfa));
+  const now = Date.now();
+  q.run('INSERT INTO sessions(token, user_id, created, admin_mfa, last_used) VALUES (?,?,?,?,?)', t, userId, now, Number(mfa), now);
   return t;
 }
 function userFromToken(token) {
-  if (!token) return null;
-  const user=q.get(`SELECT u.*,s.admin_mfa FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`,token);
+  if (!token || typeof token !== 'string' || token.length > 200) return null;
+  const user=q.get(`SELECT u.*,s.admin_mfa,s.created AS session_created,s.last_used AS session_used FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`,token);
   if (!user) return null;
+  const now = Date.now(), used = user.session_used || user.session_created;
+  const limit = ['superadmin', 'school_admin'].includes(user.role) && require('./mfa').enabled() ? ADMIN : IDLE;
+  if (now - used > limit || now - user.session_created > ABSOLUTE) { q.run('DELETE FROM sessions WHERE token=?', token); return null; }
+  if (now - used > 3600e3) q.run('UPDATE sessions SET last_used=? WHERE token=?', now, token);
   if (require('./mfa').required(user) && !user.admin_mfa && accessStatus(user)!=='pending') return null;
   return user;
 }
@@ -68,4 +89,4 @@ function bootstrap() {
   console.log("[HUGO KID] Created initial administrator account.");
 }
 
-module.exports = { hashPass, checkPass, newToken, userFromToken, tokenOf, publicUser, code, tempPassword, bootstrap, accessStatus, registrationPending };
+module.exports = { hashPass, checkPass, passwordProblem, DUMMY, newToken, userFromToken, tokenOf, publicUser, code, tempPassword, bootstrap, accessStatus, registrationPending };

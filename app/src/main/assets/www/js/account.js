@@ -57,7 +57,7 @@ HK.screens.acctAuth = (el, p) => {
           <label for="name" class="label">Full name</label><input class="field" id="name" maxlength="100" autocomplete="name">
           <label class="label">Phone number</label><input class="field" id="phone" inputmode="tel" placeholder="07xx xxx xxx">
           <label class="label">Email (optional)</label><input class="field" id="email" type="email">
-          <label class="label">Password (6+ characters)</label><input class="field" id="pass" type="password" autocomplete="new-password">
+          <label class="label">Password (8+ characters)</label><input class="field" id="pass" type="password" autocomplete="new-password">
           <label class="card row" style="cursor:pointer;gap:12px;align-items:flex-start;margin-top:16px">
             <input type="checkbox" id="ok" style="width:22px;height:22px;flex:none;accent-color:var(--teal)">
             <span style="font-weight:600;font-size:13px">I have read and agree to the <a href="#" id="tlink" style="color:var(--blue)">Terms and Privacy Policy</a>.</span></label>
@@ -137,7 +137,7 @@ HK.screens.changePass = (el, p) => {
     <div class="scroll" style="max-width:480px;margin:0 auto;width:100%">
       ${p.forced ? '<div class="card" style="background:#FFF4D2"><p>Kwa usalama, weka nenosiri jipya kabla ya kuendelea.</p></div>' : ''}
       <label class="label">Current password</label><input class="field" id="old" type="password">
-      <label class="label">New password (6+ characters)</label><input class="field" id="new" type="password">
+      <label class="label">New password (8+ characters)</label><input class="field" id="new" type="password">
       <label class="label">Repeat new password</label><input class="field" id="new2" type="password">
       <div style="height:18px"></div><button class="btn block" id="go">${icon('check', 20)} Hifadhi</button>
     </div>`;
@@ -195,9 +195,9 @@ HK.screens.forgotPassword = (el, { email = '' } = {}) => passwordRecoveryScreen(
 HK.screens.resetPassword = (el, { token }) => passwordRecoveryScreen(el, {
   title: 'Reset password',
   fields: `<label class="label" for="recovery-password">New password</label>
-    <input class="field" id="recovery-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+    <input class="field" id="recovery-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
     <label class="label" for="recovery-confirm">Confirm new password</label>
-    <input class="field" id="recovery-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>`,
+    <input class="field" id="recovery-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>`,
   label: 'Set new password',
   submit: form => {
     const password = $('#recovery-password', form).value;

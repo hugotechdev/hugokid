@@ -21,7 +21,7 @@ function cfg() {
   const s = q.get(`SELECT value FROM settings WHERE key = 'tts'`);
   const db = s ? JSON.parse(s.value) : {};
   return {
-    key: db.key || process.env.AZURE_SPEECH_KEY || '',
+    key: require('./ai-secrets').open(db.sealedKey, undefined, 'tts') || db.key || process.env.AZURE_SPEECH_KEY || '',
     region: db.region || process.env.AZURE_SPEECH_REGION || '',
     enabled: db.enabled !== false,
   };
@@ -43,15 +43,21 @@ function allow(ip) {
 
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/* Ceiling on new (uncached) phrases per day for the whole server, to cap the Azure bill if the endpoint is abused. */
+let day = '', made = 0;
+const DAILY = Number(process.env.TTS_DAILY_LIMIT) > 0 ? Number(process.env.TTS_DAILY_LIMIT) : 20000;
 async function file(text, ip, lang = 'en') {
   const VOICE = voiceFor(lang);
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
-  if (!text) throw Object.assign(new Error('Hakuna maandishi'), { code: 400 });
+  if (!text) throw Object.assign(new Error('Enter text to read.'), { code: 400 });
   const id = crypto.createHash('sha1').update(VOICE.name + '|' + text).digest('hex');
   const out = path.join(DIR, id + '.mp3');
   if (fs.existsSync(out)) return out;
-  if (!ready()) throw Object.assign(new Error('Sauti ya Nuru haijawekwa'), { code: 503 });
-  if (!allow(ip)) throw Object.assign(new Error('Maombi mengi mno'), { code: 429 });
+  if (!ready()) throw Object.assign(new Error('The voice service is not configured.'), { code: 503 });
+  if (!allow(ip)) throw Object.assign(new Error('Too many voice requests. Try again later.'), { code: 429 });
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== day) { day = today; made = 0; }
+  if (++made > DAILY) throw Object.assign(new Error('The voice service reached its daily limit.'), { code: 429 });
   const c = cfg();
   if (!/^[a-z][a-z0-9]{1,29}$/.test(c.region)) throw Object.assign(new Error('Speech region is invalid.'),{code:503});
 

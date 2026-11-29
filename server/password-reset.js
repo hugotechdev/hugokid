@@ -30,7 +30,9 @@ function mailSettings() {
   return null;
 }
 
-route('POST', '/api/password/forgot', async (_user, body) => {
+const limits = require('./rate-limit');
+route('POST', '/api/password/forgot', async (_user, body, req) => {
+  limits.hit('forgot-ip:' + limits.clientIp(req), 8, 3600e3, 'Too many reset requests. Try again later.');
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Enter a valid email address.');
   const mail = mailSettings();
@@ -70,12 +72,12 @@ route('POST', '/api/password/forgot', async (_user, body) => {
   return { ok: true };
 });
 
-route('POST', '/api/password/reset', (_user, body) => {
+route('POST', '/api/password/reset', (_user, body, req) => {
+  limits.hit('reset-ip:' + limits.clientIp(req), 20, 3600e3, 'Too many attempts. Try again later.');
   const token = typeof body?.token === 'string' ? body.token : '';
   const password = body?.password;
-  if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
-    fail(400, 'Choose a password between 6 and 128 characters.');
-  }
+  const weak = require('./auth').passwordProblem(password);
+  if (weak) fail(400, weak);
   const invalid = () => fail(400, 'This reset link is invalid or expired. Request a new one.');
   if (!/^[a-f0-9]{64}$/.test(token)) invalid();
   const tokenHash = digest(token);

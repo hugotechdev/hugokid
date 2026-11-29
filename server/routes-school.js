@@ -15,6 +15,7 @@ route('POST', '/api/subjects', (u, b) => {
   role(u, 'school_admin');
   if (!q.get('SELECT id FROM subjects WHERE school_id = ?', u.school_id)) DEFAULT_SUBJECTS.forEach(n => q.run('INSERT INTO subjects(school_id, name) VALUES (?,?)', u.school_id, n));
   const name = need(b.name, "Enter the subject name");
+  if (String(name).length > 60) fail(400, 'Enter a subject name of up to 60 characters.');
   if (!q.get('SELECT id FROM subjects WHERE school_id = ? AND lower(name) = lower(?)', u.school_id, name)) q.run('INSERT INTO subjects(school_id, name) VALUES (?,?)', u.school_id, name);
   return { ok: true };
 });
@@ -63,8 +64,8 @@ route('POST', '/api/classes/:id/attendance', (u, b, req, p) => {
 route('POST', '/api/announcements', (u, b) => {
   role(u, 'school_admin');
   const audience = ['all', 'parents', 'teachers', 'students'].includes(b.audience) ? b.audience : 'all';
-  const id = Number(q.run('INSERT INTO announcements(school_id, author_id, audience, title, body, created) VALUES (?,?,?,?,?,?)', u.school_id, u.id, audience, need(b.title, "Enter a title"), (b.body || '').slice(0, 3000), now()).lastInsertRowid);
-  const msg = { t: 'announcement', title: b.title };
+  const id = Number(q.run('INSERT INTO announcements(school_id, author_id, audience, title, body, created) VALUES (?,?,?,?,?,?)', u.school_id, u.id, audience, String(need(b.title, "Enter a title")).slice(0, 150), String(b.body || '').slice(0, 3000), now()).lastInsertRowid);
+  const msg = { t: 'announcement', title: String(b.title).slice(0, 150) };
   if (audience === 'all' || audience === 'teachers') q.all(`SELECT id FROM users WHERE school_id = ? AND role = 'teacher'`, u.school_id).forEach(t => hub.toUser(t.id, msg));
   if (audience !== 'teachers') q.all('SELECT DISTINCT parent_id FROM children WHERE school_id = ? AND parent_id IS NOT NULL', u.school_id).forEach(r => hub.toUser(r.parent_id, msg));
   return { id };
@@ -317,7 +318,12 @@ route('PUT', '/api/admin/tts', (u, b) => {
   if (b.key!=null && (typeof b.key!=='string' || b.key.length>1024)) fail(400,'Enter a valid TTS key.');
   if (b.region!=null && (typeof b.region!=='string' || (b.region.trim()&&!/^[a-z][a-z0-9]{1,29}$/i.test(b.region.trim())))) fail(400,'Enter a valid Azure region.');
   const region=b.region?.trim().toLowerCase()||old.region||'';
-  setSetting('tts',{key:b.key?.trim()||old.key||'',region,enabled:b.enabled!==false});
+  /* The Azure key is stored encrypted when AI_SETTINGS_SECRET is set, like the AI key. */
+  const secrets=require('./ai-secrets');
+  const plain=b.key?.trim()||secrets.open(old.sealedKey,undefined,'tts')||old.key||'';
+  const stored=plain && secrets.available() ? {sealedKey:secrets.seal(plain,undefined,'tts')} : {key:plain};
+  setSetting('tts',{...stored,region,enabled:b.enabled!==false});
+  require('./security-events').securityEvent('tts_configuration_changed',{actor:u.id,severity:'alert'});
   return { ok: true };
 });
 route('GET', '/api/admin/ai', u => { role(u, 'superadmin'); const c = ai.cfg(); return { provider: c.provider, model: c.model, has_key: !!c.key }; });

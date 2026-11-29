@@ -2,11 +2,16 @@
 const { db, q } = require('./db');
 const A = require('./auth');
 const hub = require('./hub');
+const limits = require('./rate-limit');
 const { route, fail, need, J, now, role, classFor, childFor, className, childOut, hwOut, uniqueLinkCode, LEVELS, TERMS_VERSION } = require('./router');
 
 route('GET', '/api/children', u => { role(u, 'parent'); return q.all('SELECT * FROM children WHERE parent_id = ? ORDER BY id', u.id).map(childOut); });
 route('POST', '/api/children', (u, b) => {
   role(u, 'parent');
+  if (b.name != null && (typeof b.name !== 'string' || b.name.length > 100)) fail(400, 'Enter a name of up to 100 characters.');
+  if (b.birth != null && b.birth !== '' && (typeof b.birth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.birth))) fail(400, 'Enter a valid date of birth.');
+  if (b.local_id != null && (typeof b.local_id !== 'string' || b.local_id.length > 80)) fail(400, 'Invalid profile.');
+  if (q.get('SELECT count(*) n FROM children WHERE parent_id = ?', u.id).n >= 25 && !b.local_id) fail(409, 'A family account can hold up to 25 children.');
   if (b.local_id) {
     const ex = q.get('SELECT * FROM children WHERE parent_id = ? AND local_id = ?', u.id, b.local_id);
     if (ex) { q.run('UPDATE children SET name = ?, birth = ?, color = ? WHERE id = ?', b.name || ex.name, b.birth || ex.birth, b.color || ex.color, ex.id); return childOut(q.get('SELECT * FROM children WHERE id = ?', ex.id)); }
@@ -15,11 +20,14 @@ route('POST', '/api/children', (u, b) => {
   return childOut(q.get('SELECT * FROM children WHERE id = ?', Number(id)));
 });
 
-route('POST', '/api/children/link', (u, b) => {
+route('POST', '/api/children/link', (u, b, req) => {
   role(u, 'parent');
-  const code = need(b.code, "Enter a code").toUpperCase().replace(/\s+/g, '');
+  /* School codes are 6 characters, so guessing is limited: 10 wrong codes per account and per network each hour. */
+  const keys = ['link-user:' + u.id, 'link-ip:' + limits.clientIp(req)];
+  if (keys.some(key => limits.blocked(key, 10))) fail(429, 'Too many wrong codes. Ask the school to confirm the code and try again in an hour.');
+  const code = need(b.code, "Enter a code").toUpperCase().replace(/\s+/g, '').slice(0, 20);
   const st = q.get('SELECT * FROM children WHERE link_code = ?', code);
-  if (!st) fail(404, "Code not found. Check with the school");
+  if (!st) { keys.forEach(key => { try { limits.hit(key, 10, 3600e3); } catch {} }); fail(404, "Code not found. Check with the school"); }
   if (st.parent_id && st.parent_id !== u.id) fail(409, "This code has already been used by another parent");
   const mine = b.child_id ? q.get('SELECT * FROM children WHERE id = ? AND parent_id = ?', +b.child_id, u.id) : null;
   if (b.child_id != null && !mine) fail(403,'Choose a child profile you own.');
@@ -48,6 +56,7 @@ route('PUT', '/api/children/:id', (u, b, req, p) => {
   role(u, 'parent');
   const ch = childFor(u, p.id);
   for (const key of ['allow_audio','allow_video']) if (b[key] !== undefined && typeof b[key] !== 'boolean') fail(400,'Choose a Boolean call permission.');
+  if (b.name != null && (typeof b.name !== 'string' || b.name.length > 100)) fail(400, 'Enter a name of up to 100 characters.');
   q.run('UPDATE children SET name = ?, birth = ?, color = ?, allow_audio = ?, allow_video = ? WHERE id = ?',
     b.name || ch.name, b.birth || ch.birth, b.color || ch.color,
     b.allow_audio === undefined ? ch.allow_audio : (b.allow_audio ? 1 : 0), b.allow_video === undefined ? ch.allow_video : (b.allow_video ? 1 : 0), ch.id);
@@ -99,8 +108,10 @@ route('POST', '/api/children/:id/invite', (u, b, req, p) => {
 route('POST', '/api/children/:id/friends', (u, b, req, p) => {
   role(u, 'parent');
   const ch = childFor(u, p.id);
-  const inv = q.get('SELECT * FROM invites WHERE code = ? AND expires > ?', need(b.code, "Enter a code").toUpperCase().replace(/\s+/g, ''), now());
-  if (!inv) fail(404, "The code is wrong or has expired");
+  const keys = ['friend-user:' + u.id, 'friend-ip:' + limits.clientIp(req)];
+  if (keys.some(key => limits.blocked(key, 10))) fail(429, 'Too many wrong codes. Try again in an hour.');
+  const inv = q.get('SELECT * FROM invites WHERE code = ? AND expires > ?', need(b.code, "Enter a code").toUpperCase().replace(/\s+/g, '').slice(0, 20), now());
+  if (!inv) { keys.forEach(key => { try { limits.hit(key, 10, 3600e3); } catch {} }); fail(404, "The code is wrong or has expired"); }
   if (inv.child_id === ch.id) fail(400, "This is your own child's code");
   const [a, bb] = [Math.min(inv.child_id, ch.id), Math.max(inv.child_id, ch.id)];
   q.run('INSERT OR IGNORE INTO friends(a, b, created) VALUES (?,?,?)', a, bb, now());
