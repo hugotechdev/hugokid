@@ -42,9 +42,11 @@ route('APK_UPLOAD', '/api/admin/android-download', async (user, bytes) => {
   if (!Buffer.isBuffer(bytes) || bytes.length > MAX_APK || !hasAndroidManifest(bytes)) {
     fail(400, 'Select a valid Android APK of up to 40 MB.');
   }
-  const approved=process.env.HUGO_APK_SHA256 || '';
-  if (!/^[a-f0-9]{64}$/i.test(approved)) fail(409,'Configure the approved release APK SHA-256 on the server.');
-  if (createHash('sha256').update(bytes).digest('hex')!==approved.toLowerCase()) fail(400,'APK does not match the approved release.');
+  /* Accept the value however it was copied: with spaces or colons between pairs (older Windows certutil) or with the file name after it. */
+  const approved=(/[a-f0-9]{64}/i.exec(String(process.env.HUGO_APK_SHA256 || '').replace(/[\s:]/g,'')) || [''])[0].toLowerCase();
+  const actual=createHash('sha256').update(bytes).digest('hex');
+  if (!approved) fail(409,'HUGO_APK_SHA256 is not set on the server. Add it in Railway (service hugokid) with this value, wait for the redeploy, then publish again: '+actual);
+  if (actual!==approved) fail(400,'This APK does not match HUGO_APK_SHA256 on the server (the server expects '+approved.slice(0,8)+'…, this file is '+actual.slice(0,8)+'…). Set HUGO_APK_SHA256 to '+actual+' if this is the release you want, wait for the redeploy, then publish again.');
   await require('./upload-security').scanUploads(user.id,[bytes]);
   const temporary = APK + '.' + randomUUID() + '.tmp';
   try {

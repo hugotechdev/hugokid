@@ -136,8 +136,13 @@ HK.screens.superHome = (el) => {
             <p>Publish a signed HUGO KID APK using the same signing key as the previous public version.</p>
             <label class="label" for="android-apk">Android APK</label>
             <input class="field" type="file" accept=".apk,application/vnd.android.package-archive" id="android-apk">
+            <div id="apk-hash" hidden style="margin-top:10px">
+              <p style="font-size:13px;margin:0 0 6px">Before publishing, add this value in Railway (service <b>hugokid</b> → Variables) as <b>HUGO_APK_SHA256</b>, then wait for the redeploy:</p>
+              <code id="apk-hash-value" class="notr" style="display:block;word-break:break-all;font-size:12px;background:#F2F5FA;border-radius:10px;padding:10px"></code>
+              <button class="btn small ghost" id="apk-hash-copy" style="margin-top:6px">${icon('check', 16)} Copy value</button>
+            </div>
             <button class="btn" id="publish-apk" style="margin-top:10px">Publish APK</button>
-            <p id="apk-status" role="status" class="muted" style="margin-top:8px"></p></div>
+            <p id="apk-status" role="status" class="muted notr" style="margin-top:8px;word-break:break-all"></p></div>
           <div class="card"><h3>Account</h3><button class="btn block ghost" id="pw">${icon('key', 18)} Change password</button></div></div>`;
       const bulk = (tools, scope, kind) => {
         tools.innerHTML = '<div class="chips"><button class="chip" data-action="active">Activate selected</button><button class="chip" data-action="blocked">Suspend selected</button><button class="chip" data-action="message">Message selected</button></div>';
@@ -196,6 +201,22 @@ HK.screens.superHome = (el) => {
       Net.get('/api/android-download').then(status => {
         if (!apkButton.disabled) showApkStatus(status);
       }).catch(() => {});
+      /* Work out the file's SHA-256 in the browser, so the admin can copy it into Railway without any command line. */
+      $('#android-apk', body).onchange = async () => {
+        const file = $('#android-apk', body).files[0], box = $('#apk-hash', body);
+        box.hidden = true;
+        if (!file || !crypto.subtle) return;
+        try {
+          const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+          $('#apk-hash-value', body).textContent = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+          box.hidden = false;
+        } catch {}
+      };
+      $('#apk-hash-copy', body).onclick = async () => {
+        const value = $('#apk-hash-value', body).textContent;
+        try { await navigator.clipboard.writeText(value); toast('Copied'); }
+        catch { const range = document.createRange(); range.selectNodeContents($('#apk-hash-value', body)); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); toast('Selected. Press Ctrl+C to copy.'); }
+      };
       apkButton.onclick = async () => {
         const file = $('#android-apk', body).files[0];
         if (!file || !/\.apk$/i.test(file.name) || file.size > 40 * 1024 * 1024) {
@@ -214,6 +235,7 @@ HK.screens.superHome = (el) => {
           if (!response.ok) throw new Error(result.error || 'Upload failed.');
           showApkStatus(result);
           $('#android-apk', body).value = '';
+          $('#apk-hash', body).hidden = true;
         } catch (error) {
           apkStatus.textContent = error.message;
         } finally {
