@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const { DATA_DIR } = require('./db');
 const { route, role, fail } = require('./router');
@@ -42,6 +42,10 @@ route('APK_UPLOAD', '/api/admin/android-download', async (user, bytes) => {
   if (!Buffer.isBuffer(bytes) || bytes.length > MAX_APK || !hasAndroidManifest(bytes)) {
     fail(400, 'Select a valid Android APK of up to 40 MB.');
   }
+  const approved=process.env.HUGO_APK_SHA256 || '';
+  if (!/^[a-f0-9]{64}$/i.test(approved)) fail(409,'Configure the approved release APK SHA-256 on the server.');
+  if (createHash('sha256').update(bytes).digest('hex')!==approved.toLowerCase()) fail(400,'APK does not match the approved release.');
+  await require('./upload-security').scanUploads(user.id,[bytes]);
   const temporary = APK + '.' + randomUUID() + '.tmp';
   try {
     await fs.writeFile(temporary, bytes, { flag: 'wx' });

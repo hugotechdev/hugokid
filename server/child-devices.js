@@ -1,7 +1,7 @@
 const { randomBytes, randomInt, createHash } = require('node:crypto');
 const { db, q } = require('./db');
 const A = require('./auth');
-const { route, role, childFor, fail, J } = require('./router');
+const { route, role, childFor, fail, J, requireFields } = require('./router');
 const digest = value => createHash('sha256').update(value).digest('hex');
 db.exec(`CREATE TABLE IF NOT EXISTS child_devices (
  child INTEGER PRIMARY KEY, parent INTEGER NOT NULL, code TEXT UNIQUE, expires INTEGER DEFAULT 0,
@@ -35,7 +35,11 @@ route('POST','/api/children/:id/device-code',(u,b,r,p)=>{
 });
 route('GET','/api/children/:id/device',(u,b,r,p)=>{
   const ch=owned(u,p);
-  return q.get('SELECT seen, requested, until_ms, activity FROM child_devices WHERE child=? AND parent=?',ch.id,u.id)||{};
+  const device=q.get('SELECT seen, requested, until_ms, activity FROM child_devices WHERE child=? AND parent=?',ch.id,u.id);
+  if (!device) return {};
+  const {learn=0,game=0}=J(device.activity)||{};
+  const homework=q.get("SELECT count(*) AS n FROM submissions WHERE child_id=? AND status IN ('marked','submitted')",ch.id).n;
+  return {...device,activity:JSON.stringify({learn,game,homework})};
 });
 route('POST','/api/children/:id/device-time',(u,b,r,p)=>{
   const ch=owned(u,p);
@@ -44,7 +48,7 @@ route('POST','/api/children/:id/device-time',(u,b,r,p)=>{
   return {ok:true};
 });
 route('DELETE','/api/children/:id/device',(u,b,r,p)=>{
-  const ch=owned(u,p); q.run('DELETE FROM child_devices WHERE child=? AND parent=?',ch.id,u.id);return {ok:true};
+  const ch=owned(u,p); q.run('DELETE FROM child_devices WHERE child=? AND parent=?',ch.id,u.id);require('./hub').closeChild(ch.id);return {ok:true};
 });
 const join = ' FROM child_devices d JOIN children c ON c.id=d.child AND c.parent_id=d.parent JOIN users u ON u.id=d.parent ';
 const fields = 'SELECT d.*,c.name,c.birth,c.color,c.progress,u.access_status ';
@@ -54,9 +58,10 @@ route('POST','/api/device/link',(_,b)=>{
   if (!d || d.access_status!=='active') fail(400,'Invalid or expired link code.');
   const token='kid_'+randomBytes(32).toString('hex');
   q.run("UPDATE child_devices SET next_pin=NULL,code=NULL,token=?,seen=?,until_ms=0,requested=0,activity='{}' WHERE child=?",digest(token),Date.now(),d.child);
-  const saved = J(d.progress)?.profile;
+  require('./hub').closeChild(d.child);
+  const saved = require('./progress-backup').backup(J(d.progress)).profile;
   const profile = {
-    id: 'linked-' + d.child, serverId: d.child, name: d.name, birth: d.birth, color: d.color,
+    id: 'linked-' + d.child, serverId: d.child, name: d.name, birth: d.birth, color: /^#[a-f0-9]{6}$/i.test(d.color || '') ? d.color : null,
     grade: saved?.grade || '', avatar: saved?.avatar || '',
     religion: ['values', 'islam', 'christian'].includes(saved?.religion) ? saved.religion : 'values',
     faithOn: saved?.faithOn !== false,
@@ -71,16 +76,26 @@ function authorize(req,path,method,b){
   if (!token?.startsWith('kid_')) return null;
   const d=resolve(token); if(!d) fail(401,'Link this device again.');
   if(path==='/api/me' && method==='GET') return {result:{user:publicChild(d)}};
-  if(path==='/api/logout' && method==='POST'){q.run('DELETE FROM child_devices WHERE token=?',digest(token));return {result:{ok:true}};}
+  if(path==='/api/logout' && method==='POST'){requireFields('POST','/api/logout',b);q.run('DELETE FROM child_devices WHERE token=?',digest(token));return {result:{ok:true}};}
   if(d.access_status!=='active') {const {HttpError}=require('./router');const e=new HttpError(403,'Account access is paused.');e.accessStatus=d.access_status;throw e;}
+  if(path==='/api/ws/ticket' && method==='POST'){
+    requireFields('POST','/api/ws/ticket',b);
+    return {result:require('./ws-tickets').issue(token,b.child_id??d.child)};
+  }
   if(path==='/api/device/status' && method==='POST'){
+    requireFields('POST','/api/device/status',b);
     const activity={};
-    for(const key of ['stars','learn','game','homework']) activity[key]=Math.max(0,Math.min(1e8,Math.floor(Number(b[key])||0)));
+    for(const key of ['learn','game']) activity[key]=Math.max(0,Math.min(1e8,Math.floor(Number(b[key])||0)));
     q.run('UPDATE child_devices SET seen=?,activity=?,requested=CASE WHEN ? THEN 1 ELSE requested END WHERE child=?',Date.now(),JSON.stringify(activity),b.request===true?1:0,d.child);
     return {result:{until:d.until_ms,bedtime:d.bedtime}};
   }
   if(method==='PUT' && path==='/api/children/'+d.child+'/curriculum'){
+    requireFields('PUT','/api/children/:id/curriculum',b);
     return {result:require('./curriculum-progress').syncCurriculum({id:d.child},b.progress)};
+  }
+  if(method==='POST' && path==='/api/ai/assist'){
+    requireFields('POST','/api/ai/assist',b);
+    return {result:require('./routes-homework').assist('child:'+d.child,b,d.parent)};
   }
   if (method==='UPLOAD' && Number(url.searchParams.get('child_id'))===d.child) return {parent:q.get('SELECT * FROM users WHERE id=?',d.parent)};
   if (method==='FILE'){

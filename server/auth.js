@@ -13,14 +13,17 @@ function checkPass(p, stored) {
   const x = crypto.scryptSync(String(p), salt, 64);
   return crypto.timingSafeEqual(x, Buffer.from(h, 'hex'));
 }
-function newToken(userId) {
+function newToken(userId, mfa=false) {
   const t = crypto.randomBytes(32).toString('hex');
-  q.run('INSERT INTO sessions(token, user_id, created) VALUES (?,?,?)', t, userId, Date.now());
+  q.run('INSERT INTO sessions(token, user_id, created, admin_mfa) VALUES (?,?,?,?)', t, userId, Date.now(),Number(mfa));
   return t;
 }
 function userFromToken(token) {
   if (!token) return null;
-  return q.get(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, token) || null;
+  const user=q.get(`SELECT u.*,s.admin_mfa FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`,token);
+  if (!user) return null;
+  if (require('./mfa').required(user) && !user.admin_mfa && accessStatus(user)!=='pending') return null;
+  return user;
 }
 function tokenOf(req) {
   const h = req.headers.authorization || '';
@@ -62,7 +65,7 @@ function bootstrap() {
   const pass = process.env.ADMIN_PASSWORD;
   if (!email || !pass || pass.length < 12) throw new Error('Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters before first startup.');
   q.run(`INSERT INTO users(role, name, email, pass, must_change, created) VALUES ('superadmin', 'HUGO TECH', ?, ?, 1, ?)`, email, hashPass(pass), Date.now());
-  console.log(`[HUGO KID] Created initial administrator account for ${email}.`);
+  console.log("[HUGO KID] Created initial administrator account.");
 }
 
 module.exports = { hashPass, checkPass, newToken, userFromToken, tokenOf, publicUser, code, tempPassword, bootstrap, accessStatus, registrationPending };

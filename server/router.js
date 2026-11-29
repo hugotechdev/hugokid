@@ -1,11 +1,12 @@
 
 const { q } = require('./db');
 const A = require('./auth');
+const {schemas,validBody}=require('./write-fields');
 const userFromReq = req => A.userFromToken(A.tokenOf(req) || queryToken(req));
 
 function queryToken(req) {
   const url = new URL(req.url, 'http://x');
-  return url.pathname === '/ws' || url.pathname.startsWith('/api/files/') ? url.searchParams.get('token') : null;
+  return url.pathname.startsWith('/api/files/') ? url.searchParams.get('token') : null;
 }
 
 const LEVELS = [
@@ -22,20 +23,21 @@ const now = () => Date.now();
 
 function role(u, ...roles) { if (!u) fail(401, "Sign in first"); if (!roles.includes(u.role)) fail(403, 'Huna ruhusa'); }
 function classFor(u, classId) {
+  role(u, 'superadmin', 'school_admin', 'teacher');
   const c = q.get('SELECT * FROM classes WHERE id = ?', +classId);
   if (!c) fail(404, 'Darasa halipo');
-  role(u, 'superadmin', 'school_admin', 'teacher');
   if (u.role === 'superadmin') return c;
   if (c.school_id !== u.school_id) fail(403, "You don't have access to this class");
   if (u.role === 'teacher' && c.teacher_id !== u.id) fail(403, "Not your class");
   return c;
 }
 function childFor(u, childId) {
+  role(u,'parent','school_admin','teacher','superadmin');
   const ch = q.get('SELECT * FROM children WHERE id = ?', +childId);
   if (!ch) fail(404, "Child not found");
   if (u.role === 'parent' && ch.parent_id === u.id) return ch;
   if (u.role === 'school_admin' && ch.school_id === u.school_id) return ch;
-  if (u.role === 'teacher' && ch.class_id && q.get('SELECT id FROM classes WHERE id = ? AND teacher_id = ?', ch.class_id, u.id)) return ch;
+  if (u.role === 'teacher' && ch.school_id === u.school_id && ch.class_id && q.get('SELECT id FROM classes WHERE id = ? AND teacher_id = ?', ch.class_id, u.id)) return ch;
   if (u.role === 'superadmin') return ch;
   fail(403, "You don't have access to this child");
 }
@@ -43,7 +45,7 @@ const className = c => c ? (c.level + (c.stream ? ' ' + c.stream : '')) : '';
 const childOut = ch => {
   const cls = ch.class_id ? q.get('SELECT * FROM classes WHERE id = ?', ch.class_id) : null;
   const sch = ch.school_id ? q.get('SELECT name FROM schools WHERE id = ?', ch.school_id) : null;
-  return { id: ch.id, name: ch.name, birth: ch.birth, color: ch.color, local_id: ch.local_id, progress: J(ch.progress), class_id: ch.class_id, class_name: className(cls), school: sch ? sch.name : null, link_code: ch.link_code, linked: !!ch.parent_id, allow_audio: !!ch.allow_audio, allow_video: !!ch.allow_video };
+  return { id: ch.id, name: ch.name, birth: ch.birth, color: /^#[a-f0-9]{6}$/i.test(ch.color || '') ? ch.color : null, local_id: ch.local_id, progress: require('./progress-backup').backup(J(ch.progress)), class_id: ch.class_id, class_name: className(cls), school: sch ? sch.name : null, link_code: ch.link_code, linked: !!ch.parent_id, allow_audio: !!ch.allow_audio, allow_video: !!ch.allow_video };
 };
 const hwOut = (h, full) => ({
   id: h.id, class_id: h.class_id, title: h.title, subject: h.subject, kind: h.kind, due: h.due, max_score: h.max_score, created: h.created,
@@ -55,7 +57,9 @@ const R = [];
 const route = (method, pattern, fn) => {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  R.push({ method, re, keys, fn });
+  const write=['POST','PUT','PATCH'].includes(method);
+  if (write && !schemas.has(method+' '+pattern)) throw new Error('Missing write schema: '+method+' '+pattern);
+  R.push({ method, re, keys, fn, pattern, write });
 };
 
 async function handle(req, res, body, method) {
@@ -79,7 +83,18 @@ async function handle(req, res, body, method) {
     error.accessStatus = status;
     throw error;
   }
-  return r.fn(u, body === undefined ? {} : body, req, params);
+  if (r.write) requireFields(M,r.pattern,body || {});
+  const result=await r.fn(u, body === undefined ? {} : body, req, params);
+  if(u && ['school_admin','superadmin'].includes(u.role) && (r.write || ['DELETE','APK_UPLOAD','UPLOAD'].includes(M))) {
+    const privileged=M==='APK_UPLOAD' || r.pattern.includes('/reset') || r.pattern.includes('/status') || r.pattern.endsWith('/customers/action');
+    require('./security-events').securityEvent('admin_write_completed',{actor:u.id,reason:M+' '+r.pattern,severity:privileged?'alert':'notice'});
+  }
+  return result;
 }
 
-module.exports = { route, handle, userFromReq, HttpError, fail, need, J, now, role, classFor, childFor, className, childOut, hwOut, uniqueLinkCode, LEVELS, TERMS_VERSION };
+function requireFields(method,pattern,body) {
+  if (!validBody(method,pattern,body)) fail(400,'Request contains unsupported fields.');
+  if (body.color!=null && body.color!=='' && (typeof body.color!=='string' || !/^#[a-f0-9]{6}$/i.test(body.color))) fail(400,'Choose a valid profile colour.');
+}
+
+module.exports = { requireFields, route, handle, userFromReq, HttpError, fail, need, J, now, role, classFor, childFor, className, childOut, hwOut, uniqueLinkCode, LEVELS, TERMS_VERSION };

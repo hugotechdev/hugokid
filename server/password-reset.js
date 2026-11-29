@@ -86,6 +86,8 @@ route('POST', '/api/password/reset', (_user, body) => {
     q.run('UPDATE users SET pass = ?, must_change = 0 WHERE id = ?', hashPass(password), reset.user_id);
     q.run('DELETE FROM sessions WHERE user_id = ?', reset.user_id);
     db.exec('COMMIT');
+    require('./hub').closeUser(reset.user_id);
+    require('./security-events').securityEvent('password_reset_completed',{actor:reset.user_id});
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;

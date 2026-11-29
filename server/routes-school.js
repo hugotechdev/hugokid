@@ -98,7 +98,7 @@ route('GET', '/api/children/:id/messages', (u, b, req, p) => {
   return q.all('SELECT m.*, us.name from_name, us.role from_role FROM messages m JOIN users us ON us.id = m.from_id WHERE m.child_id = ? AND (m.from_id = ? OR m.to_id = ?) ORDER BY m.created', ch.id, u.id, u.id);
 });
 route('POST', '/api/children/:id/messages', (u, b, req, p) => {
-  if (!u) fail(401, "Sign in first");
+  role(u,'parent','school_admin','teacher');
   const ch = childFor(u, p.id);
   const to = otherParty(u, ch);
   const body = need(b.body, "Type a message").slice(0, 2000);
@@ -146,10 +146,11 @@ route('GET', '/api/children/:id/report', (u, b, req, p) => {
   return { child: { id: ch.id, name: ch.name, class_name: className(cls), teacher: teacher ? teacher.name : null }, stats: childStats(ch), ai: cached ? J(cached.value) : null };
 });
 route('POST', '/api/children/:id/report/ai', async (u, b, req, p) => {
-  if (!u) fail(401, "Sign in first");
+  role(u,'parent');
   const ch = childFor(u, p.id);
   if (!ai.ready()) fail(400, 'AI ya ripoti haijawekwa kwenye server');
-  const stats = { ...childStats(ch), local: b.local || null };
+  if (!ai.reserve('user:'+u.id)) fail(429,'Please try the AI again later.');
+  const stats = childStats(ch);
   const text = await ai.childReport({ name: ch.name, stats });
   const v = { text, at: now() };
   q.run('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'report_' + ch.id, JSON.stringify(v));
@@ -214,7 +215,7 @@ route('GET', '/api/billing/:id/receipt', (u, b, req, p) => {
   return { image: 'data:image/jpeg;base64,' + Buffer.from(detail.receipt).toString('base64') };
 });
 
-route('POST', '/api/billing/:id/pay', (u, b, req, p) => {
+route('POST', '/api/billing/:id/pay', async (u, b, req, p) => {
   const invoice = billingInvoice(u, p.id);
   if (invoice.status !== 'unpaid') fail(409, invoice.status === 'paid' ? 'This invoice is already paid.' : 'This payment is awaiting verification.');
   const reference = typeof b.reference === 'string' ? b.reference.trim().slice(0, 60) : '';
@@ -238,6 +239,7 @@ route('POST', '/api/billing/:id/pay', (u, b, req, p) => {
           receipt[receipt.length - 2] !== 0xff || receipt[receipt.length - 1] !== 0xd9) fail(400, 'The receipt must be a valid JPEG image.');
     }
   }
+  if (receipt) await require('./upload-security').scanUploads(u.id,[receipt]);
   if (!reference && !receipt) fail(400, 'Attach a receipt image or enter the transaction reference.');
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -294,8 +296,17 @@ route('POST', '/api/admin/invoices/:id/status', (u, b, req, p) => {
 });
 route('PUT', '/api/admin/ai', (u, b) => {
   role(u, 'superadmin');
-  const old = ai.cfg();
-  setSetting('ai', { provider: ['gemini', 'claude', 'openai'].includes(b.provider) ? b.provider : 'gemini', key: (b.key || '').trim() || old.key, model: (b.model || '').trim() });
+  const old=getSetting('ai',{});
+  const secrets=require('./ai-secrets');
+  if (b.key!=null && (typeof b.key!=='string' || b.key.length>1024)) fail(400,'Enter a valid AI key.');
+  if (b.model!=null && (typeof b.model!=='string' || b.model.length>120)) fail(400,'Enter a valid model.');
+  const supplied=b.key?.trim();
+  if (supplied && !secrets.available()) fail(409,'Configure AI_SETTINGS_SECRET on the server, or use the AI_KEY environment variable.');
+  const sealedKey=supplied ? secrets.seal(supplied) : old.sealedKey || (old.key && secrets.available() ? secrets.seal(old.key) : undefined);
+  if(old.key && !sealedKey && !process.env.AI_KEY) fail(409,'Migrate the legacy key before modifying AI settings.');
+  setSetting('ai',{provider:['gemini','claude','openai'].includes(b.provider)?b.provider:'gemini',
+    model:(b.model||'').trim(),sealedKey});
+  require('./security-events').securityEvent('ai_configuration_changed',{actor:u.id,severity:'alert'});
   return { ok: true };
 });
 
@@ -303,7 +314,10 @@ route('GET', '/api/admin/tts', u => { role(u, 'superadmin'); const c = require('
 route('PUT', '/api/admin/tts', (u, b) => {
   role(u, 'superadmin');
   const old = getSetting('tts', {});
-  setSetting('tts', { key: (b.key || '').trim() || old.key || '', region: (b.region || '').trim().toLowerCase() || old.region || '', enabled: b.enabled !== false });
+  if (b.key!=null && (typeof b.key!=='string' || b.key.length>1024)) fail(400,'Enter a valid TTS key.');
+  if (b.region!=null && (typeof b.region!=='string' || (b.region.trim()&&!/^[a-z][a-z0-9]{1,29}$/i.test(b.region.trim())))) fail(400,'Enter a valid Azure region.');
+  const region=b.region?.trim().toLowerCase()||old.region||'';
+  setSetting('tts',{key:b.key?.trim()||old.key||'',region,enabled:b.enabled!==false});
   return { ok: true };
 });
 route('GET', '/api/admin/ai', u => { role(u, 'superadmin'); const c = ai.cfg(); return { provider: c.provider, model: c.model, has_key: !!c.key }; });

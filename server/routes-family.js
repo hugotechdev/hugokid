@@ -22,6 +22,7 @@ route('POST', '/api/children/link', (u, b) => {
   if (!st) fail(404, "Code not found. Check with the school");
   if (st.parent_id && st.parent_id !== u.id) fail(409, "This code has already been used by another parent");
   const mine = b.child_id ? q.get('SELECT * FROM children WHERE id = ? AND parent_id = ?', +b.child_id, u.id) : null;
+  if (b.child_id != null && !mine) fail(403,'Choose a child profile you own.');
   if (mine && mine.id !== st.id) {
 
     if (st.parent_id || mine.school_id) fail(409, 'A child profile is already linked. Check the selected child and school code.');
@@ -46,9 +47,11 @@ route('POST', '/api/children/link', (u, b) => {
 route('PUT', '/api/children/:id', (u, b, req, p) => {
   role(u, 'parent');
   const ch = childFor(u, p.id);
+  for (const key of ['allow_audio','allow_video']) if (b[key] !== undefined && typeof b[key] !== 'boolean') fail(400,'Choose a Boolean call permission.');
   q.run('UPDATE children SET name = ?, birth = ?, color = ?, allow_audio = ?, allow_video = ? WHERE id = ?',
     b.name || ch.name, b.birth || ch.birth, b.color || ch.color,
     b.allow_audio === undefined ? ch.allow_audio : (b.allow_audio ? 1 : 0), b.allow_video === undefined ? ch.allow_video : (b.allow_video ? 1 : 0), ch.id);
+  if (b.allow_audio === false || b.allow_video === false) hub.closeChild(ch.id);
   return childOut(q.get('SELECT * FROM children WHERE id = ?', ch.id));
 });
 
@@ -56,7 +59,7 @@ route('PUT', '/api/children/:id/progress', (u, b, req, p) => {
   role(u, 'parent');
   const ch = childFor(u, p.id);
   if (b.progress != null && (typeof b.progress !== 'object' || Array.isArray(b.progress))) fail(400, 'Enter valid progress data.');
-  const txt = JSON.stringify(b.progress || {});
+  const txt = JSON.stringify(require('./progress-backup').backup(b.progress));
   if (txt.length > 300000) fail(413, "Too much data");
   q.run('UPDATE children SET progress = ?, name = COALESCE(?, name), birth = COALESCE(?, birth), color = COALESCE(?, color) WHERE id = ?', txt, b.name || null, b.birth || null, b.color || null, ch.id);
   return { ok: true };
@@ -120,6 +123,8 @@ route('DELETE', '/api/friends/:id', (u, b, req, p) => {
   const mine = q.get('SELECT id FROM children WHERE id IN (?, ?) AND parent_id = ?', f.a, f.b, u.id);
   if (!mine) fail(403, 'Huna ruhusa');
   q.run('DELETE FROM friends WHERE id = ?', f.id);
+  hub.closeChild(f.a);
+  hub.closeChild(f.b);
   return { ok: true };
 });
 route('GET', '/api/children/:id/calls', (u, b, req, p) => {

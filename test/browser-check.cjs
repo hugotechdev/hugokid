@@ -84,7 +84,7 @@ async function main() {
     }
 
     if (process.env.HK_BROWSER_ADMIN_PASSWORD) {
-      const accounts = await evaluate(async (login, password) => {
+      const accounts = await evaluate(async (login, password, code) => {
         const stamp = Date.now();
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         async function control(selector) {
@@ -118,6 +118,7 @@ async function main() {
         await click('#access-signout');
         await use('#login', login);
         await use('#pass', password);
+        await use('#otp', code);
         await click('#go');
         await control('[data-screen="changePass"]');
         await use('#old', password);
@@ -128,12 +129,93 @@ async function main() {
         await click('#out');
         await control('[data-screen="welcome"]');
         return true;
-      }, process.env.HK_BROWSER_ADMIN_EMAIL || 'audit@example.test', process.env.HK_BROWSER_ADMIN_PASSWORD);
+      }, process.env.HK_BROWSER_ADMIN_EMAIL || 'audit@example.test', process.env.HK_BROWSER_ADMIN_PASSWORD, process.env.HK_BROWSER_ADMIN_OTP);
       assert.ok(accounts);
       console.log('Browser passed actual parent registration and admin sign-in, password change, dashboard and sign-out.');
     }
 
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 820, deviceScaleFactor: 1, mobile: false });
+    const startPoint = await evaluate(() => {
+      const user = { id: 90001, role: 'parent', name: 'Placement QA Parent', access_status: 'active' };
+      Net.acceptSession('placement-qa-session', user);
+      Net.connect = () => {};
+      Net.api = async (method, path) => path === '/api/me' ? {user} : [];
+      Store.saveSettings({ bedtime: 'off' });
+      const birth = new Date();
+      birth.setFullYear(birth.getFullYear() - 4);
+      birth.setDate(1);
+      const child = { id: 'placement-middle', name: 'Middle Class QA', grade: 'Awali - Middle Class', birth: birth.toISOString().slice(0,10) };
+      Store.saveChild(child);
+      HK.go('pickChild', {}, { reset: true });
+      document.querySelector('[data-id="placement-middle"]').click();
+      const r=document.querySelector('#placement-start').getBoundingClientRect();
+      return { x: (r.left+r.right)/2, y: (r.top+r.bottom)/2 };
+    });
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [startPoint] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const result = await evaluate(async () => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+      const assert = (condition,label) => { if (!condition) throw new Error(label); };
+      await wait(170);
+      assert(document.querySelector('#placement-question'), 'First touch opens the assessment');
+      for(let index=0;index<6;index++) {
+        const choices=[...document.querySelectorAll('.tap-opt')];
+        assert(choices.length===3 && choices.every(choice=>choice.textContent.trim() || choice.firstElementChild),'Three visible choices');
+        if (choices.some(choice=>choice.getAttribute('aria-label')==='Rectangle')) {
+          assert(choices.find(choice=>choice.getAttribute('aria-label')==='Rectangle').querySelector('svg rect'),'Rectangle renders as an SVG');
+        }
+        choices[0].click();
+        choices[1].click();
+        await wait(90);
+      }
+      assert(document.querySelector('#placement-home'), 'Six answers complete Early Childhood placement');
+      assert(Object.values(Store.active().place.distribution).reduce((a,b)=>a+b,0)===6,'One answer stored per question');
+      document.querySelector('#placement-home').click();
+      assert(document.querySelector('[data-screen="home"]'),'Continue routes home');
+      HK.go('placement', {}, {reset:true});
+      const oldCreate=Assessment.create;
+      const oldError=console.error;
+      let failure;
+      try {
+        Assessment.create=()=>{throw new TypeError('Fixture preparation error');};
+        console.error=value=>{failure=value;};
+        document.querySelector('#placement-start').click();
+        assert(document.querySelector('[aria-busy="true"]') && /Preparing/.test(document.querySelector('#placement-status').textContent),'Immediate loading feedback');
+        await wait(90);
+        assert(document.querySelector('#placement-status[role="alert"]') && /Try again/.test(document.querySelector('#placement-start').textContent),'Visible retry after an error');
+        assert(failure.includes('Assessment failed: start (TypeError)'), 'Tagged start error');
+      } finally {
+        Assessment.create=oldCreate;
+        console.error=oldError;
+      }
+      document.querySelector('#placement-start').click();
+      await wait(90);
+      assert(document.querySelector('#placement-question'),'Retry opens first question');
+      HK.go('placement', {}, {reset:true});
+      const abandoned=document.querySelector('[data-screen="placement"]');
+      abandoned.querySelector('#placement-start').click();
+      HK.go('lessons', {}, {reset:true});
+      await wait(90);
+      assert(document.querySelector('[data-screen="lessons"]') && !abandoned.querySelector('#placement-question'), 'Leaving cancels pending render');
+      assert(Store.active().place.version === 2,'Versioned placement saved');
+      const child={id:'placement-primary',name:'Primary QA',grade:'Darasa la 4',birth:String(new Date().getFullYear()-10)+'-01-01'};
+      Store.saveChild(child);
+      Store.setActive(child.id);
+      HK.go('home', {}, {reset:true});
+      assert(document.querySelector('#placement-start'),'Single learner enters placement from home');
+      document.querySelector('#placement-start').click();
+      await wait(90);
+      for(let index=0;index<8;index++) {
+        assert(document.querySelector('[data-screen=placement] .topbar').textContent.includes('of 8'),'Primary session has eight items');
+        document.querySelector('.tap-opt').click();
+        await wait(90);
+      }
+      assert(document.querySelector('#placement-home') && Object.values(Store.active().place.distribution).reduce((a,b)=>a+b,0)===8,'Primary placement completes and saves');
+      return true;
+    });
+    assert.ok(result);
+    console.log('Browser passed assessment on first touch, full Early Childhood and primary sessions, error logging, retry and cancelled navigation.');
+
     const results = await evaluate(async () => {
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       const assert = (value, label) => { if (!value) throw new Error(label); };
@@ -164,10 +246,11 @@ async function main() {
       Net.connect = () => {};
       Net.api = async (method, path) => {
         if (path === '/api/me') return { user };
+        if (path === '/api/ai/assist') throw new Error('Provider unavailable in the browser fixture.');
         if (path.endsWith('/homework')) return [{ id: worksheetId, title: 'Shared worksheet', created: 1, kind: 'quiz', questions: [] }];
         return [];
       };
-      const child = { id: 'audit-child-first-' + worksheetId, name: 'Test Child', birth: '2017-09-01', modeOverride: 'explorer', stars: 100, coins: 500, grade: 'Darasa la 1', color: '#1EA7F0', religion: 'values' };
+      const child = { id: 'audit-child-first-' + worksheetId, name: 'Test Child', birth: '2017-09-01', placeAsked: true, modeOverride: 'explorer', stars: 100, coins: 500, grade: 'Darasa la 1', color: '#1EA7F0', religion: 'values' };
       const sibling = { ...child, id: 'audit-child-second-' + worksheetId, serverId: 902, name: 'Sibling' };
       Store.saveChild(child);
       Store.saveChild(sibling);
@@ -330,6 +413,7 @@ async function main() {
       const stopped = bar.value;
       for (let i = 0; i < 8; i++) step();
       assert(bar.value === stopped, 'Help dialog pauses gameplay');
+      await wait(15);
       helperGame.querySelector('.overlay .btn-row button').click();
       for (let i = 0; i < 8; i++) step();
       assert(bar.value > stopped, 'Closing help resumes gameplay');
