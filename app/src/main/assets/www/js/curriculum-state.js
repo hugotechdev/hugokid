@@ -1,6 +1,6 @@
 /* Shared by the offline browser and the curriculum progress endpoint. */
 const CurriculumState = (() => {
-  const recentLimit = 30;
+  const recentLimit = 100; /* Long enough to cover every question in a skill, so none comes back before the child has seen them all. */
   const skillPattern = /^[a-z]+\.[a-z]+$/;
   const questionPattern = /^[a-z]+\.[a-z]+:[1-9]\d{0,2}$/;
   const episodePattern = /^[a-z]+:[1-9]\d?$/;

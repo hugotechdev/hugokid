@@ -191,7 +191,16 @@ HK.screens.racePlay = (el, p) => {
   const theme = RACE_THEMES[Math.floor((level - 1) / 3)];
   const group = ageGroup(child);
   const car = RACE_CARS[rd.car] || RACE_CARS[0];
-  const episode = EpisodeContent.game('racing',level);
+  const episode = GK.forAge(EpisodeContent.game('racing',level), 'racing', level, Store.active());
+  /* Picture answers for pre-readers: the same drawings as in the lessons, painted onto the gate. */
+  const gatePics = {};
+  const gatePic = label => {
+    if (!episode.early || !hasPic(label)) return null;
+    if (gatePics[label]) return gatePics[label];
+    const html = pic(label, 64), img = /<img[^>]*src="([^"]+)"/.exec(html), svg = /<svg[^>]*>([\s\S]*)<\/svg>/.exec(html);
+    const src = img ? img[1] : svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + svg[1] + '</svg>') : '';
+    return (gatePics[label] = src ? FX.img(src) : null);
+  };
 
   const CFG = {
     explorer: { speed: 300 + level * 8, gap: 560, hearts: 99, double: 0 },
@@ -211,7 +220,7 @@ HK.screens.racePlay = (el, p) => {
       <span class="hud-pill" ${CFG.hearts > 9 ? 'style="display:none"' : ''}><span style="color:var(--coral)">${icon('heart', 18)}</span><span id="hearts">${CFG.hearts}</span></span>
       <span class="hud-pill"><span style="color:var(--sun-d)">${icon('coin', 18)}</span><span id="coins">0</span></span>
     </div>
-    <div class="race-q hidden-q" id="q"></div>`;
+    <div class="race-q hidden-q notr" id="q"></div>`;
 
   const cv = $('#cv', el), ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1;
@@ -378,6 +387,18 @@ HK.screens.racePlay = (el, p) => {
       const r = road(), g = S.gate;
       g.q.opts.forEach((o, i) => {
         const x = r.l + r.lw * i + 6, w = r.lw - 12;
+        const picture = gatePic(o.label);
+        if (picture) {
+          ctx.fillStyle = 'rgba(13,36,97,.25)'; rr(ctx, x, g.y - 62 + 6, w, 96, 16); ctx.fill();
+          ctx.fillStyle = o.color; rr(ctx, x, g.y - 62, w, 96, 16); ctx.fill();
+          ctx.strokeStyle = '#0D2461'; ctx.lineWidth = 3; ctx.stroke();
+          const size = Math.min(56, w - 16);
+          if (FX.ready(picture)) ctx.drawImage(picture, x + (w - size) / 2, g.y - 58, size, size);
+          ctx.fillStyle = '#0D2461'; ctx.font = '800 15px Outfit, Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(o.label, x + w / 2, g.y + 18);
+          if (g.done && o.ok) { ctx.strokeStyle = '#0FB394'; ctx.lineWidth = 6; rr(ctx, x - 3, g.y - 65, w + 6, 102, 18); ctx.stroke(); }
+          return;
+        }
         ctx.fillStyle = 'rgba(13,36,97,.25)'; rr(ctx, x, g.y - 30 + 6, w, 60, 16); ctx.fill();
         ctx.fillStyle = o.color; rr(ctx, x, g.y - 30, w, 60, 16); ctx.fill();
         ctx.strokeStyle = '#0D2461'; ctx.lineWidth = 3; ctx.stroke();

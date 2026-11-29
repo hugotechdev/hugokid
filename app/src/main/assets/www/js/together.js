@@ -5,7 +5,7 @@ const CALL_LIMIT_MIN = 20;
 
 HK.screens.friends = (el, p) => {
   const c = Store.child(p.id);
-  el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>Marafiki wa ${esc(c.name)}</h1></div><div class="scroll" id="b"><div class="empty">Inapakia...</div></div>`;
+  el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>${esc(c.name)}'s friends</h1></div><div class="scroll" id="b"><div class="empty">Loading…</div></div>`;
   $('#bk', el).onclick = () => HK.back();
   const b = $('#b', el);
   if (!(Net.online() && c.serverId)) { b.innerHTML = '<div class="empty">Fungua akaunti ya mzazi kwanza (Eneo la Mzazi, kisha Shule).</div>'; return; }
@@ -178,7 +178,7 @@ HK.screens.battle = (el, p) => {
   let locked = false, next;
   const draw = () => {
     if (!started) {
-      el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>Cheza na ${esc(p.name)}</h1></div><div class="center-col">${mascot('nuru', 90)}<p style="margin-top:12px">Tunamsubiri ${esc(p.name)} akubali...</p></div>`;
+      el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>Play with ${esc(p.name)}</h1></div><div class="center-col">${mascot('nuru', 90)}<p style="margin-top:12px">Waiting for ${esc(p.name)} to accept…</p></div>`;
       $('#bk', el).onclick = () => HK.back(); return;
     }
     if (i >= qs.length) {

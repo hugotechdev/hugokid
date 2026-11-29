@@ -202,7 +202,7 @@ HK.screens.hwNew = (el) => {
       if (!$('#title', el).value.trim() && r.title) $('#title', el).value = r.title;
       if (r.subject && SUBJECTS.includes(r.subject)) { hw.subject = r.subject; $$('#sub .chip', el).forEach(x => x.classList.toggle('on', x.textContent === r.subject)); }
       drawPages();
-      modal(el, { iconName: 'check', title: 'Imesomwa', text: `AI imepata maswali ${qs.length} na kuyaweka kwenye kurasa ${newPages.length} zenye nafasi ya kuandika. Picha ya asili imehifadhiwa kwa ajili yako.`, buttons: [{ label: 'Sawa' }] });
+      modal(el, { iconName: 'check', title: 'Homework read', text: `The AI found ${qs.length} questions and put them on ${newPages.length} pages with space to write. The original photo is kept for you.`, buttons: [{ label: 'OK' }] });
     } catch (e) {
       modal(el, { iconName: 'x', iconColor: 'var(--coral)', title: 'Haikuweza kusoma', text: e.message + '. Mtoto bado anaweza kuandika juu ya picha.', buttons: [{ label: 'Sawa' }] });
     }
@@ -495,9 +495,9 @@ HK.screens.hwDo = (el, p) => {
     try {
       const img = await renderPage(hw.pages[pageI], 0.7);
       const pg = hw.pages[pageI];
-      const qtext = pg.questions && pg.questions.length ? 'Maswali ya ukurasa huu: ' + pg.questions.join(' | ') + '. ' : '';
+      const qtext = pg.questions && pg.questions.length ? 'Questions on this page: ' + pg.questions.join(' | ') + '. ' : '';
       const a = await AI.ask({
-        text: `${qtext}Mtoto ${c.name} (miaka ${ageYears(c.birth)}) anafanya homework hii na ameomba msaada. Angalia alichokwisha kuandika. Mpe kidokezo KIMOJA kifupi cha kumsaidia kuendelea na swali ambalo hajalimaliza au amekosea. USIMPE jibu la mwisho.`,
+        text: `${qtext}${c.name} (age ${ageYears(c.birth)}) is doing this homework and asked for help. Look at what they have written. Give ONE short hint, in simple English, to help them continue a question they have not finished or got wrong. Do NOT give the final answer.`,
         images: [img], maxTokens: 300,
       });
       ov.remove();
@@ -513,7 +513,7 @@ HK.screens.hwDo = (el, p) => {
   function submit() {
     const empty = hw.pages.filter(pg => !pg.strokes || !pg.strokes.length).length;
     const school = hw.origin === 'school';
-    confirmBox(el, "Are you done?", empty && !(hw.attach || []).length ? `Kurasa ${empty} bado hazina majibu. Unataka kutuma hivyo hivyo?` : school ? "Your work will be sent to the teacher." : "Your work will be sent to your parent to check.", "Yes, send", async () => {
+    confirmBox(el, "Are you done?", empty && !(hw.attach || []).length ? `${empty} page${empty === 1 ? ' has' : 's have'} no answers yet. Send anyway?` : school ? "Your work will be sent to the teacher." : "Your work will be sent to your parent to check.", "Yes, send", async () => {
       hw.merged = await Promise.all(hw.pages.map(pg => renderPage(pg)));
       if (school) {
         try {

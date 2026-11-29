@@ -185,10 +185,12 @@ build|builds|built|building
 run|runs|ran|running
 take|takes|took|taking
 swim|swims|swam|swimming`.trim().split('\n').map(line=>line.split('|'));
-  verbs.forEach(([base,singular,past,ongoing]) => {
-    add('english.sentences','Which form fits “Every day, she ___”?',singular,[base,past,ongoing], 'Verb: '+base,1);
-    add('english.sentences','Which form fits “Yesterday, they ___”?',past,[base,singular,ongoing], 'Verb: '+base,2);
-    add('english.sentences','Which form fits “Right now, we are ___”?',ongoing,[base,singular,past], 'Verb: '+base,1);
+  /* Several wordings of the same task, so a child does not meet one sentence again and again. */
+  const V = (list, i) => list[i % list.length];
+  verbs.forEach(([base,singular,past,ongoing], i) => {
+    add('english.sentences',V(['Which form fits “Every day, she ___”?','Choose the word: “Each morning, he ___.”','Complete it: “My friend ___ every day.”','Which word fits “Every week, Asha ___”?','Complete it: “Grandfather ___ each evening.”'],i),singular,[base,past,ongoing], 'Verb: '+base,1);
+    add('english.sentences',V(['Which form fits “Yesterday, they ___”?','Complete it: “Last week, we ___.”','Which word fits “Two days ago, I ___”?','Choose the word: “Yesterday, Juma ___.”','Complete it: “Last night, my sister ___.”'],i+2),past,[base,singular,ongoing], 'Verb: '+base,2);
+    add('english.sentences',V(['Which form fits “Right now, we are ___”?','Complete it: “Look! She is ___.”','Which word fits “At the moment, they are ___”?','Choose the word: “Juma is ___ now.”','Complete it: “Listen! The children are ___.”'],i+4),ongoing,[base,singular,past], 'Verb: '+base,1);
   });
 
   const meanings = `
@@ -326,15 +328,15 @@ Nasra|a school corridor|a poster falling from a wall|fetched new tape|secured th
   reading.forEach((r,i)=>{
     const other=[1,2,3].map(n=>reading[(i+n)%reading.length]);
     const ask=(id,text,j,diff)=>add('reading.'+id,text,r[j],other.map(row=>row[j]),passage(r),diff);
-    ask('details','Where did the events take place?',1,0);
-    ask('details','Who is the main person in this passage?',0,0);
+    ask('details',V(['Where did the events take place?','Where was '+r[0]+'?','Which place is the passage about?','Where did '+r[0]+' notice the problem?','Where does the passage happen?'],i),1,0);
+    ask('details',V(['Who is the main person in this passage?','Who is this passage about?','Who solved the problem?','Who noticed '+r[2]+'?','Who helped in this passage?'],i+1),0,0);
     ask('sequence','What did '+r[0]+' do first after noticing the problem?',3,1);
     add('reading.sequence','What did '+r[0]+' do after they '+r[3]+'?',r[4],[r[3],other[0][4],other[1][3]],passage(r),1);
-    ask('inference','What evidence shows that the problem was solved?',5,2);
+    ask('inference',V(['What evidence shows that the problem was solved?','How do we know the problem was fixed?','Which detail shows that it worked?','What shows the plan was a success?','Which sentence proves things were better in the end?'],i),5,2);
     ask('inference','Which clue explains why '+r[0]+' took action?',2,2);
     const mainIdea = row => row[0]+' took steps to help with '+row[2]+'.';
-    add('reading.summary','Which sentence best summarises the whole passage?',mainIdea(r),other.map(mainIdea),passage(r),3);
-    add('reading.summary','Which heading best captures the problem that was solved?', 'Solving the problem of '+r[2], ['Visiting '+r[1], 'Things to do after school', 'Choosing a new place to visit'],passage(r),3);
+    add('reading.summary',V(['Which sentence best summarises the whole passage?','Which sentence tells the main idea?','What is the passage mostly about?','Which summary fits best?','Which sentence gives the gist of the passage?'],i),mainIdea(r),other.map(mainIdea),passage(r),3);
+    add('reading.summary',V(['Which heading best captures the problem that was solved?','Which title fits this passage best?','Choose the best title for the passage.','Which heading would you give this passage?','Which title tells what the passage is about?'],i+2), 'Solving the problem of '+r[2], ['Visiting '+r[1], 'Things to do after school', 'Choosing a new place to visit'],passage(r),3);
   });
 
   const people=['Asha','Baraka','Neema','Juma','Zawadi','Imani','Musa','Nia','Amina','Tunu','Pendo','Salma','Furaha','Daudi','Lulu','Saidi','Farida','Doto','Bahati','Rehema'];
@@ -347,19 +349,19 @@ Nasra|a school corridor|a poster falling from a wall|fetched new tape|secured th
     const lower=name.toLowerCase()+' '+sentences[i];
     const item=sentences[i].split(' ');
     const question='Did '+name+' '+verbs[i][0]+'?';
-    add('writing.capitals','Which statement uses a capital letter and a full stop correctly?',sentence,[lower+'.',sentence.slice(0,-1)+'?',lower+'!'],lower,0);
-    add('writing.capitals','Which direct question is punctuated correctly?',question,[question.slice(0,-1)+'.',question.toLowerCase(),question.slice(0,-1)+','], 'did '+name.toLowerCase()+' '+verbs[i][0],1);
-    add('writing.capitals','Which name is written correctly in a sentence?',name,[name.toLowerCase(),name.toUpperCase(),name[0]+name.slice(1).toUpperCase()],'Please give this note to '+name.toLowerCase()+'.',0);
+    add('writing.capitals',V(['Which statement uses a capital letter and a full stop correctly?','Which sentence is written correctly?','Which one starts with a capital and ends with a full stop?','Choose the sentence with correct punctuation.'],i),sentence,[lower+'.',sentence.slice(0,-1)+'?',lower+'!'],lower,0);
+    add('writing.capitals',V(['Which direct question is punctuated correctly?','Which question is written correctly?','Choose the question with the right punctuation.','Which one is a correctly written question?'],i+1),question,[question.slice(0,-1)+'.',question.toLowerCase(),question.slice(0,-1)+','], 'did '+name.toLowerCase()+' '+verbs[i][0],1);
+    add('writing.capitals',V(['Which name is written correctly in a sentence?','How should the name be written?','Which spelling of the name uses capitals correctly?','Fix the name. Which one is right?'],i+2),name,[name.toLowerCase(),name.toUpperCase(),name[0]+name.slice(1).toUpperCase()],'Please give this note to '+name.toLowerCase()+'.',0);
 
     const objects=item.slice(1).join(' ');
-    add('writing.order','Choose the complete statement that uses the words in a clear order.',sentence,[objects+' '+item[0]+' '+name+'.',item[0]+' '+name+' '+objects+'.',name+' '+objects+' '+item[0]+'.'],'Words: '+objects+' / '+name+' / '+item[0],0);
-    add('writing.order','Choose the phrase with the describing word in the usual position.', 'the small '+objects.split(' ').slice(-1)[0],['small the '+objects.split(' ').slice(-1)[0], 'the '+objects.split(' ').slice(-1)[0]+' small','small '+objects.split(' ').slice(-1)[0]+' the'], 'Put “the”, “small” and the object in order. Object: '+objects,1);
-    add('writing.order','Which group of words can stand alone as a statement?',sentence,[objects+'.','When '+sentence,'Beside '+objects+'.'], 'Write about '+name+' and '+objects+'.',1);
+    add('writing.order',V(['Choose the complete statement that uses the words in a clear order.','Put the words in order. Which sentence is right?','Which sentence has the words in the right order?','Which order of words makes sense?'],i),sentence,[objects+' '+item[0]+' '+name+'.',item[0]+' '+name+' '+objects+'.',name+' '+objects+' '+item[0]+'.'],'Words: '+objects+' / '+name+' / '+item[0],0);
+    add('writing.order',V(['Choose the phrase with the describing word in the usual position.','Where does “small” go? Choose the right phrase.','Which phrase sounds right in English?','Which phrase puts the describing word in the right place?'],i+1), 'the small '+objects.split(' ').slice(-1)[0],['small the '+objects.split(' ').slice(-1)[0], 'the '+objects.split(' ').slice(-1)[0]+' small','small '+objects.split(' ').slice(-1)[0]+' the'], 'Put “the”, “small” and the object in order. Object: '+objects,1);
+    add('writing.order',V(['Which group of words can stand alone as a statement?','Which one is a full sentence?','Which group of words makes a complete sentence?','Which one could be a sentence on its own?'],i+2),sentence,[objects+'.','When '+sentence,'Beside '+objects+'.'], 'Write about '+name+' and '+objects+'.',1);
 
     const wrongVerb=verbs[i][0];
-    add('writing.edit','Which edit fixes the missing capital letter?',sentence,[lower+'.',lower+'!',lower+'?'],lower+'.',1);
-    add('writing.edit','Which edit changes the draft into a correctly punctuated question?',question,[question.slice(0,-1)+'.',question.toLowerCase(),question.slice(0,-1)+'!'],'Draft: '+question.slice(0,-1),1);
-    add('writing.edit','Choose the verb form that agrees with the subject in the draft.',verbs[i][1],[wrongVerb,verbs[i][2],verbs[i][3]],'Draft: Every morning, '+name+' ___ before breakfast. Verb: '+wrongVerb,2);
+    add('writing.edit',V(['Which edit fixes the missing capital letter?','Fix the draft. Which sentence has the capital letter?','Which version of the draft is correct?','Correct the sentence. Which one is right?','Which edit adds the capital letter it needs?'],i),sentence,[lower+'.',lower+'!',lower+'?'],lower+'.',1);
+    add('writing.edit',V(['Which edit changes the draft into a correctly punctuated question?','Turn the draft into a question. Which is right?','Which edit makes the draft a proper question?','How should the question be written?','Fix the question. Which version is correct?'],i+2),question,[question.slice(0,-1)+'.',question.toLowerCase(),question.slice(0,-1)+'!'],'Draft: '+question.slice(0,-1),1);
+    add('writing.edit',V(['Choose the verb form that agrees with the subject in the draft.','Which verb fixes the draft?','Which word should fill the gap?','Correct the verb. Which form is right?'],i),verbs[i][1],[wrongVerb,verbs[i][2],verbs[i][3]],'Draft: Every morning, '+name+' ___ before breakfast. Verb: '+wrongVerb,2);
   });
   const connections = `
 The bucket was full|the handle did not break|but
@@ -473,71 +475,402 @@ a pile of sorted paper|paper being mixed with other waste|take it to a suitable 
     [3,r=>'What is a benefit when people '+r[2]+'?',2],
     [0,r=>'Which situation is an example of '+r[1]+'?',2],
   ]);
-  /* Early years (ages 3–6): one short spoken sentence and picture answers. Added last so saved question ids keep their meaning. */
-  const E = (id, text, answer, wrong) => add(id, text, answer, wrong, '', -1);
-  const others = (list, keep, n = 2, shift = 1) => { const i = list.indexOf(keep); return Array.from({ length: n }, (_, k) => list[(i + shift + k) % list.length]).filter(x => x !== keep); };
-  const FAM = ['Mother', 'Father', 'Brother', 'Sister', 'Grandmother', 'Grandfather'];
-  const ANI = ['Cat', 'Dog', 'Fish', 'Bird', 'Chicken', 'Elephant', 'Lion', 'Giraffe', 'Zebra'];
-  const FRU = ['Mango', 'Banana', 'Orange', 'Pineapple', 'Watermelon', 'Avocado'];
-  const THG = ['Ball', 'Book', 'Car', 'Pen', 'House', 'Tree', 'Bread', 'Sun'];
-  const NUM = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-  const COL = ['Red', 'Blue', 'Yellow', 'Green'];
+  /* Early years (ages 3–6): one short spoken sentence and picture answers. Added last so saved question ids keep their meaning.
+     Every sentence is different; `frame` names the kind of question so two of the same kind are not asked one after another. */
+  const earlyTexts = new Set();
+  const E = (id, text, answer, wrong, frame = id) => {
+    if (earlyTexts.has(text)) return;
+    const choices = [...new Set(wrong.map(String))].filter(w => w !== String(answer));
+    if (choices.length < 2) return;
+    earlyTexts.add(text);
+    add(id, text, answer, choices, '', -1);
+    pools[id][pools[id].length - 1].frame = frame;
+  };
   const low = w => w.toLowerCase();
-  // Reading
-  FAM.forEach((f, i) => { const t = THG[i]; E('reading.details', `${f} has a ${low(t)}. Who has the ${low(t)}?`, f, others(FAM, f, 2, 2)); });
-  ANI.slice(0, 7).forEach(a => E('reading.details', `The ${low(a)} is under the tree. Which animal is under the tree?`, a, others(ANI, a, 2, 3)));
-  ANI.slice(0, 8).forEach((a, i) => { const b = ANI[(i + 4) % ANI.length]; E('reading.sequence', `First the ${low(a)} eats. Then the ${low(b)} eats. Who eats first?`, a, [b, ANI[(i + 2) % ANI.length]]); });
-  [['meow', 'Cat'], ['woof woof', 'Dog'], ['tweet tweet', 'Bird'], ['cluck cluck', 'Chicken'], ['roar', 'Lion']].forEach(([s, a]) => E('reading.inference', `It says “${s}”. Which animal is it?`, a, others(ANI, a, 2, 2)));
-  [['It is long and yellow. We peel it.', 'Banana'], ['It is round and orange.', 'Orange'], ['It is green outside and red inside.', 'Watermelon'], ['It has spiky leaves on top.', 'Pineapple']].forEach(([s, f]) => E('reading.inference', s + ' Which fruit is it?', f, others(FRU, f, 2, 2)));
-  [['a big grey animal with a long trunk', 'Elephant'], ['a very tall animal with a long neck', 'Giraffe'], ['an animal with black and white stripes', 'Zebra'], ['a big cat that roars', 'Lion'], ['an animal that swims in water', 'Fish'], ['an animal with wings that flies', 'Bird']]
-    .forEach(([d, a]) => E('reading.summary', `This story is about ${d}. Who is the story about?`, a, others(ANI, a, 2, 2)));
-  // English
-  const SOUNDS = ['Ball', 'Car', 'Sun', 'Dog', 'Fish', 'Mango', 'Pen', 'Tree', 'House'];
-  SOUNDS.forEach((w, i) => E('english.sounds', `Which picture starts with the sound “${w[0].toLowerCase()}”?`, w, [SOUNDS[(i + 3) % SOUNDS.length], SOUNDS[(i + 5) % SOUNDS.length]].filter(x => x[0] !== w[0])));
-  ['Tap the animal.', 'Which one is an animal?', 'Find the animal.', 'Point to the animal.', 'Where is the animal?'].forEach((t, i) => E('english.words', t, ANI[i], [THG[i], FRU[i]]));
-  ['Tap the fruit.', 'Which one is a fruit?', 'Find the fruit.', 'Where is the fruit?'].forEach((t, i) => E('english.words', t, FRU[i], [ANI[i + 2], THG[i + 3]]));
-  [['Which one can fly?', 'Bird', ['Fish', 'Car']], ['Which one can swim?', 'Fish', ['Lion', 'Book']], ['Which one can roll?', 'Ball', ['Tree', 'House']], ['Which one can we read?', 'Book', ['Ball', 'Sun']], ['Which one can we eat?', 'Bread', ['Pen', 'Car']], ['Which one can we drive?', 'Car', ['Tree', 'Dog']]]
-    .forEach(([t, a, w]) => E('english.sentences', t, a, w));
-  [['A puppy is a baby…', 'Dog', ['Cat', 'Fish']], ['A kitten is a baby…', 'Cat', ['Dog', 'Bird']], ['A chick is a baby…', 'Chicken', ['Fish', 'Lion']], ['Big means very large. Which one is big?', 'Elephant', ['Cat', 'Bird']], ['Tall means very high. Which one is tall?', 'Giraffe', ['Chicken', 'Fish']], ['A cub grows up to roar. Whose baby is it?', 'Lion', ['Fish', 'Chicken']]]
-    .forEach(([t, a, w]) => E('english.meaning', t, a, w));
-  // Mathematics (number pictures show dots to count)
-  NUM.slice(0, 6).forEach((n, i) => E('math.number', `Count the dots. Tap ${low(n)}.`, n, [NUM[(i + 1) % 6], NUM[(i + 3) % 6]]));
-  [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3], [3, 2]].forEach(([a, b]) => E('math.add', `${NUM[a - 1]} ${a > 1 ? 'balls' : 'ball'} and ${low(NUM[b - 1])} more. How many balls now?`, NUM[a + b - 1], [NUM[a + b - 2], NUM[a + b]]));
-  [[2, 1], [3, 1], [2, 2], [4, 1], [5, 1]].forEach(([g, e]) => E('math.multiply', `${NUM[g - 1]} friends each have ${low(NUM[e - 1])} mango${e > 1 ? 'es' : ''}. How many mangoes?`, NUM[g * e - 1], [NUM[g * e], NUM[Math.max(0, g * e - 2)]]));
-  [['Which animal is the tallest?', 'Giraffe', ['Cat', 'Chicken']], ['Which animal is the biggest?', 'Elephant', ['Bird', 'Dog']], ['Which animal is the smallest?', 'Bird', ['Elephant', 'Giraffe']], ['Which fruit is the biggest?', 'Watermelon', ['Orange', 'Mango']], ['Which one is the biggest?', 'House', ['Ball', 'Pen']]]
-    .forEach(([t, a, w]) => E('math.fractions', t, a, w));
-  // Science
-  ['Which one is alive?', 'Which one needs food?', 'Which one can grow bigger?', 'Which one drinks water?', 'Which one breathes air?', 'Which one has a baby?'].forEach((t, i) => E('science.living', t, ANI[i], [THG[i], THG[i + 2]]));
-  [['Which one can we eat?', 'Bread', ['Pen', 'Ball']], ['Which one do we write with?', 'Pen', ['Mango', 'Sun']], ['Which one do we read?', 'Book', ['Car', 'Fish']], ['Which one do we drink?', 'Water', ['Sand', 'Ball']], ['Which one is sweet to eat?', 'Mango', ['Pen', 'Car']], ['Which one has wheels?', 'Car', ['Tree', 'Book']]]
-    .forEach(([t, a, w]) => E('science.materials', t, a, w));
-  [['Which animal lives in water?', 'Fish', ['Lion', 'Chicken']], ['Which animal builds a nest in a tree?', 'Bird', ['Fish', 'Elephant']], ['Which animal lives on a farm?', 'Chicken', ['Lion', 'Giraffe']], ['Which animal lives in the savannah?', 'Zebra', ['Fish', 'Cat']], ['Which animal lives in a house with people?', 'Cat', ['Lion', 'Fish']], ['Which animal eats leaves from tall trees?', 'Giraffe', ['Fish', 'Chicken']]]
-    .forEach(([t, a, w]) => E('science.habitats', t, a, w));
-  [['What do plants need to grow?', 'Water', ['Candy', 'Ball']], ['What gives us light in the day?', 'Sun', ['Book', 'Car']], ['What do we use to see?', 'Eye', ['Nose', 'Mouth']], ['What do we use to smell?', 'Nose', ['Eye', 'Hand']], ['What do we use to eat?', 'Mouth', ['Leg', 'Eye']], ['What do we use to walk?', 'Leg', ['Hand', 'Eye']], ['What do we use to hold a pen?', 'Hand', ['Leg', 'Nose']]]
-    .forEach(([t, a, w]) => E('science.investigate', t, a, w));
-  // Writing readiness
-  E('writing.capitals', 'Which one do we use to write?', 'Pen', ['Ball', 'Bread']);
-  COL.forEach((c, i) => E('writing.capitals', `Tap the colour ${low(c)}.`, c, others(COL, c, 2, 1 + (i % 2))));
-  E('writing.capitals', 'Which colour is the sun?', 'Yellow', ['Blue', 'Green']);
-  NUM.slice(0, 6).forEach((n, i) => E('writing.order', `Which number comes after ${low(n)}?`, NUM[i + 1], [NUM[(i + 3) % 7], NUM[Math.max(0, i - 1)] === n ? NUM[i + 2] : NUM[Math.max(0, i - 1)]]));
-  [['Pen goes with…', 'Book', ['Fish', 'Lion']], ['Fish goes with…', 'Water', ['Sand', 'Car']], ['Bird goes with…', 'Tree', ['Car', 'Bread']], ['Mother goes with…', 'Father', ['Ball', 'Sun']], ['Mango goes with…', 'Banana', ['Car', 'Pen']]]
-    .forEach(([t, a, w]) => E('writing.connect', t + ' Which one goes together?', a, w));
-  [[['Cat', 'Dog'], 'Mango'], [['Mango', 'Banana'], 'Car'], [['Ball', 'Car'], 'Lion'], [['Red', 'Blue'], 'Fish'], [['Mother', 'Father'], 'Tree'], [['Elephant', 'Zebra'], 'Bread']]
-    .forEach(([same, odd], i) => E('writing.edit', ['Which one is different?', 'Which one does not belong?', 'Find the odd one out.', 'Which one is not like the others?', 'Which picture does not match?', 'Two go together. Which one does not?'][i], odd, same));
-  // General knowledge
-  [['Where do children learn?', 'School', ['House', 'Car']], ['Where do we sleep at night?', 'House', ['School', 'Car']], ['Which one takes us to town?', 'Car', ['House', 'Tree']], ['What can we eat for breakfast?', 'Bread', ['Pen', 'Ball']], ['What do we play football with?', 'Ball', ['Book', 'Bread']]]
-    .forEach(([t, a, w]) => E('knowledge.everyday', t, a, w));
-  [['Who is your mother’s mother?', 'Grandmother', ['Sister', 'Brother']], ['Who is your father’s father?', 'Grandfather', ['Brother', 'Mother']], ['A boy in your family is your…', 'Brother', ['Sister', 'Grandmother']], ['A girl in your family is your…', 'Sister', ['Brother', 'Father']], ['Who is your father’s wife?', 'Mother', ['Sister', 'Grandfather']]]
-    .forEach(([t, a, w]) => E('knowledge.community', t, a, w));
-  [['Which animal lives in the Serengeti?', 'Lion', ['Cat', 'Chicken']], ['Which animal walks in Tanzania’s parks with a long trunk?', 'Elephant', ['Dog', 'Fish']], ['Which tall animal lives in Tanzania’s parks?', 'Giraffe', ['Chicken', 'Cat']], ['Which striped animal lives in Tanzania’s parks?', 'Zebra', ['Dog', 'Bird']], ['Which fruit grows on trees in Tanzania?', 'Mango', ['Ball', 'Car']]]
-    .forEach(([t, a, w]) => E('knowledge.tanzania', t, a, w));
-  [['What should we not waste?', 'Water', ['Candy', 'Sand']], ['Which one gives us shade?', 'Tree', ['Car', 'Ball']], ['Where do birds make nests?', 'Tree', ['Car', 'Book']], ['What do animals need to drink?', 'Water', ['Bread', 'Pen']], ['What should we plant to keep the air clean?', 'Tree', ['Ball', 'Car']]]
-    .forEach(([t, a, w]) => E('knowledge.environment', t, a, w));
+  const rot = (list, i, n = 2, avoid = []) => { const out = []; for (let k = 1; out.length < n && k <= list.length * 2; k++) { const x = list[(i + k * 3) % list.length]; if (!out.includes(x) && !avoid.includes(x)) out.push(x); } return out; };
+  const MASS = new Set(['sand', 'salt', 'sugar', 'bread', 'soap', 'sweets', 'water', 'milk', 'rice', 'flour', 'oil', 'tea']);
+  const a_ = w => (MASS.has(low(w)) ? 'some ' : /^[aeiou]/i.test(w) ? 'an ' : 'a ') + low(w);
+  const NUM = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const COUNTABLE = [['ball', 'balls'], ['mango', 'mangoes'], ['banana', 'bananas'], ['orange', 'oranges'], ['apple', 'apples'], ['car', 'cars'],
+    ['book', 'books'], ['tomato', 'tomatoes'], ['carrot', 'carrots'], ['pen', 'pens'], ['tree', 'trees'], ['house', 'houses'],
+    ['avocado', 'avocados'], ['pineapple', 'pineapples'], ['sweet', 'sweets'], ['onion', 'onions'], ['lime', 'limes']];
+  const SMALL = COUNTABLE.filter(([w]) => !['tree', 'house'].includes(w));
+  const EDIBLE = COUNTABLE.filter(([w]) => ['mango', 'banana', 'orange', 'apple', 'tomato', 'carrot', 'avocado', 'sweet', 'pineapple'].includes(w));
+  const cnt = (n, [one, many]) => NUM[n - 1] + ' ' + (n === 1 ? one : many);
+  const near = n => [n + 1 <= 10 ? n + 1 : n - 2, n - 1 >= 1 ? n - 1 : n + 2].filter(x => x !== n && x >= 1);
+  const KIDS = [['Asha', 'her'], ['Juma', 'him'], ['Neema', 'her'], ['Baraka', 'him'], ['Zawadi', 'her'], ['Musa', 'him'], ['Rehema', 'her'],
+    ['Amani', 'him'], ['Halima', 'her'], ['Daudi', 'him'], ['Imani', 'her'], ['Salim', 'him']];
+  const FAM = ['Mother', 'Father', 'Brother', 'Sister', 'Grandmother', 'Grandfather'];
+  const FRU = ['Mango', 'Banana', 'Orange', 'Pineapple', 'Watermelon', 'Avocado', 'Apple', 'Lime'];
+  const VEG = ['Tomato', 'Carrot', 'Onion'];
+  const FOOD = ['Bread', 'Rice', 'Milk', 'Tea', 'Water', 'Sugar', 'Salt', 'Flour', 'Oil'];
+  const THG = ['Ball', 'Book', 'Car', 'Pen', 'House', 'Tree', 'Sun', 'School', 'Soap', 'Sand'];
+  const BODY = ['Head', 'Hand', 'Leg', 'Eye', 'Nose', 'Mouth'];
+  const COL = ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Black', 'White'];
+  const FARM = ['Cow', 'Goat', 'Sheep', 'Donkey', 'Chicken'];
+  const HOME = ['Cat', 'Dog'];
+  const WILD = ['Lion', 'Elephant', 'Giraffe', 'Zebra', 'Rhino', 'Buffalo', 'Cheetah', 'Leopard', 'Hyena', 'Warthog', 'Ostrich', 'Meerkat', 'Hippo', 'Crocodile', 'Flamingo', 'Baboon', 'Camel'];
+  const SEA = ['Fish', 'Dolphin', 'Whale', 'Octopus', 'Turtle', 'Jellyfish', 'Seahorse'];
+  const ANI = [...HOME, ...FARM, ...WILD, ...SEA, 'Bird', 'Parrot', 'Chameleon', 'Penguin'];
+  const NOT_ALIVE = ['Ball', 'Book', 'Car', 'Pen', 'House', 'Bread', 'Soap', 'Sand', 'Salt', 'Sugar', 'Sweets'];
+
+  // ---------- Mathematics: counting ----------
+  NUM.slice(0, 6).forEach((n, i) => E('math.number', `Count the balls. Tap ${low(n)}.`, n, [NUM[(i + 1) % 6], NUM[(i + 3) % 6]], 'count-balls'));
+  const countFrames = [
+    (c) => `Tap ${low(c)}.`, (c) => `Where are ${low(c)}?`, (c) => `Find the picture with ${low(c)}.`,
+    (c) => `Nuru wants ${low(c)}. Which picture is right?`, (c) => `Can you find ${low(c)}?`, (c) => `Show me ${low(c)}.`,
+    (c) => `Which basket has ${low(c)}?`, (c) => `Point to ${low(c)}.`, (c) => `Mum asks for ${low(c)}. Tap them.`,
+  ];
+  for (let i = 0; i < 54; i++) {
+    const obj = COUNTABLE[(i * 5) % COUNTABLE.length], n = 1 + ((i * 7 + Math.floor(i / 6)) % 6);
+    let f = i % countFrames.length;
+    if ((f === 6 || f === 8) && !EDIBLE.includes(obj)) f = i % 6;
+    E('math.number', countFrames[f](cnt(n, obj)), cnt(n, obj), near(n).map(m => cnt(m, obj)), 'count-' + f);
+  }
+  // ---------- Mathematics: adding and taking away ----------
+  const addPairs = [[1, 1], [1, 2], [2, 1], [2, 2], [1, 3], [3, 1], [2, 3], [3, 2], [1, 4], [4, 1], [3, 3], [2, 4], [4, 2], [1, 5], [5, 1]];
+  const addFrames = [
+    (a, b, o) => `${cnt(a, o)} and ${low(NUM[b - 1])} more. How many ${o[1]} now?`,
+    (a, b, o, k) => `${k[0]} has ${low(cnt(a, o))}. Mum gives ${k[1]} ${low(NUM[b - 1])} more. How many ${o[1]} now?`,
+    (a, b, o, k) => `There ${a === 1 ? 'is' : 'are'} ${low(cnt(a, o))} on the table. ${k[0]} puts ${low(NUM[b - 1])} more. How many ${o[1]} are there?`,
+    (a, b, o) => `${cnt(a, o)} in one hand and ${low(cnt(b, o))} in the other. How many ${o[1]} in all?`,
+    (a, b, o, k) => `${k[0]} finds ${low(cnt(a, o))}, then ${low(NUM[b - 1])} more. How many ${o[1]} did ${k[1] === 'her' ? 'she' : 'he'} find?`,
+  ];
+  addPairs.forEach(([a, b], i) => {
+    const o = SMALL[(i * 3 + 1) % SMALL.length], k = KIDS[i % KIDS.length], f = i % addFrames.length;
+    E('math.add', addFrames[f](a, b, o, k), cnt(a + b, o), near(a + b).map(m => cnt(m, o)), 'add-' + f);
+  });
+  const takePairs = [[2, 1], [3, 1], [3, 2], [4, 1], [4, 2], [5, 1], [5, 2], [4, 3], [6, 1], [5, 3], [6, 2], [6, 3]];
+  const takeFrames = [
+    (a, b, o, k) => `There are ${low(cnt(a, o))}. ${k[0]} eats ${low(NUM[b - 1])}. How many are left?`,
+    (a, b, o) => `${cnt(a, o)}. Take away ${low(NUM[b - 1])}. How many ${o[1]} are left?`,
+    (a, b, o, k) => `${k[0]} had ${low(cnt(a, o))} and gave ${low(NUM[b - 1])} to a friend. How many ${o[1]} are left?`,
+    (a, b, o) => `${cnt(a, o)} were in the basket. ${NUM[b - 1]} fell out. How many are still in the basket?`,
+  ];
+  takePairs.forEach(([a, b], i) => {
+    const o = EDIBLE[(i * 2) % EDIBLE.length], k = KIDS[(i + 5) % KIDS.length], f = i % takeFrames.length;
+    E('math.add', takeFrames[f](a, b, o, k), cnt(a - b, o), near(a - b).map(m => cnt(m, o)), 'take-' + f);
+  });
+  // ---------- Mathematics: equal groups and sharing ----------
+  [[2, 1], [3, 1], [2, 2], [4, 1], [5, 1], [3, 2], [2, 3], [6, 1]].forEach(([g, e], i) => {
+    const o = EDIBLE[(i * 3) % EDIBLE.length];
+    E('math.multiply', `${NUM[g - 1]} plates. Each plate has ${low(cnt(e, o))}. How many ${o[1]} altogether?`, cnt(g * e, o), near(g * e).map(m => cnt(m, o)), 'groups-plates');
+  });
+  [2, 4, 6].forEach((n, i) => { const o = EDIBLE[i + 2]; E('math.multiply', `Share ${low(cnt(n, o))} between two friends. How many does each friend get?`, cnt(n / 2, o), near(n / 2).map(m => cnt(m, o)), 'share'); });
+  [2, 3, 4, 5].forEach((n, i) => { const o = COUNTABLE[[0, 6, 9, 1][i]]; E('math.multiply', `${NUM[n - 1]} children each need one ${o[0]}. How many ${o[1]} do we need?`, cnt(n, o), near(n).map(m => cnt(m, o)), 'one-each'); });
+  [['Cat', 2], ['Dog', 2], ['Cow', 2], ['Bird', 2]].forEach(([an, g], i) => E('math.multiply', `A ${low(an)} has two eyes. How many eyes do ${low(NUM[g - 1])} ${low(an)}s have?`, NUM[g * 2 - 1], [NUM[g * 2 - 2], NUM[g * 2]], 'eyes'));
+  [[2, 2], [3, 2], [2, 3]].forEach(([g, e], i) => { const o = COUNTABLE[[6, 9, 1][i]]; E('math.multiply', `Put ${low(cnt(e, o))} in each bag. There are ${low(NUM[g - 1])} bags. How many ${o[1]}?`, cnt(g * e, o), near(g * e).map(m => cnt(m, o)), 'bags'); });
+  E('math.multiply', 'A chicken has two legs. How many legs do two chickens have?', 'Four', ['Two', 'Three']);
+  E('math.multiply', 'Two hands. Each hand holds one mango. How many mangoes?', 'Two mangoes', ['One mango', 'Three mangoes']);
+  // ---------- Mathematics: big, small, more and fewer ----------
+  const SIZE = ['Whale', 'Elephant', 'Hippo', 'Rhino', 'Giraffe', 'Buffalo', 'Camel', 'Cow', 'Zebra', 'Lion', 'Donkey', 'Goat', 'Dog', 'Cat', 'Chicken', 'Bird'];
+  for (let i = 0; i < 12; i++) {
+    const t = [SIZE[i % SIZE.length], SIZE[(i + 5) % SIZE.length], SIZE[(i + 11) % SIZE.length]].sort((x, y) => SIZE.indexOf(x) - SIZE.indexOf(y));
+    if (new Set(t).size < 3) continue;
+    if (i % 2) E('math.fractions', `Which is the smallest: ${a_(t[0])}, ${a_(t[1])} or ${a_(t[2])}?`, t[2], [t[0], t[1]], 'smallest');
+    else E('math.fractions', `Which is the biggest: ${a_(t[2])}, ${a_(t[0])} or ${a_(t[1])}?`, t[0], [t[1], t[2]], 'biggest');
+  }
+  [['Which animal is the tallest?', 'Giraffe', ['Cat', 'Chicken']], ['Which fruit is the biggest?', 'Watermelon', ['Lime', 'Mango']],
+    ['Which fruit is the smallest?', 'Lime', ['Watermelon', 'Pineapple']], ['Which one is the biggest thing?', 'House', ['Ball', 'Pen']],
+    ['Which is taller, a tree or a pen?', 'Tree', ['Pen', 'Ball']], ['Which runs fastest?', 'Cheetah', ['Turtle', 'Hippo']],
+    ['Which is the slowest animal?', 'Turtle', ['Cheetah', 'Zebra']], ['Which is the heaviest?', 'Elephant', ['Cat', 'Bird']],
+    ['Which is the longest fruit?', 'Banana', ['Orange', 'Apple']], ['Which person is the oldest?', 'Grandfather', ['Brother', 'Sister']]]
+    .forEach(([t, a, w], i) => E('math.fractions', t, a, w, 'size-' + (i % 3)));
+  const moreFrames = [
+    [o => `Which plate has the most ${o}?`, 'max'], [o => `Which plate has the fewest ${o}?`, 'min'], [o => `Which basket has the most ${o}?`, 'max'],
+    [o => `Which box has the fewest ${o}?`, 'min'], [o => `Tap the group with the most ${o}.`, 'max'], [o => `Tap the group with the fewest ${o}.`, 'min']];
+  for (let i = 0; i < 18; i++) {
+    const o = COUNTABLE[(i * 7 + 2) % COUNTABLE.length], base = 1 + (i % 3), set = [base, base + 2, base + 4].map(n => Math.min(n, 9));
+    const [t, m] = moreFrames[i % moreFrames.length], ans = m === 'max' ? Math.max(...set) : Math.min(...set);
+    E('math.fractions', t(o[1]), cnt(ans, o), set.filter(n => n !== ans).map(n => cnt(n, o)), 'compare-' + (i % moreFrames.length));
+  }
+
+  // ---------- Reading: listen for details ----------
+  const HAVE = ['Ball', 'Book', 'Pen', 'Mango', 'Banana', 'Orange', 'Car', 'Apple', 'Bread', 'Avocado', 'Pineapple', 'Carrot'];
+  KIDS.forEach(([name], i) => {
+    const t = HAVE[i % HAVE.length];
+    const frames = [`${name} has ${a_(t)}. What does ${name} have?`, `Grandmother gives ${name} ${a_(t)}. What does ${name} get?`, `${name} carries ${a_(t)} to school. What does ${name} carry?`];
+    E('reading.details', frames[i % 3], t, rot(HAVE, i), 'has-' + (i % 3));
+  });
+  ['Lion', 'Elephant', 'Zebra', 'Giraffe', 'Cow', 'Goat', 'Hippo', 'Buffalo', 'Camel', 'Donkey'].forEach((an, i) => {
+    const frames = [`The ${low(an)} drinks water at the river. Who drinks water?`, `The ${low(an)} sleeps under a big tree. Who is sleeping?`,
+      `Look! The ${low(an)} is walking to the farm. Who is walking?`, `The ${low(an)} is eating in the sun. Which animal is eating?`, `Nuru saw a ${low(an)} today. What did Nuru see?`];
+    E('reading.details', frames[i % 5], an, rot(['Lion', 'Elephant', 'Zebra', 'Giraffe', 'Cow', 'Goat', 'Hippo', 'Buffalo', 'Camel', 'Donkey', 'Dog', 'Cat'], i), 'animal-' + (i % 5));
+  });
+  [['Red', 'car'], ['Blue', 'ball'], ['Green', 'book'], ['Yellow', 'pen'], ['Purple', 'bag'], ['White', 'cup'], ['Black', 'shoe']].forEach(([c, t], i) => {
+    const k = KIDS[i + 2][0];
+    E('reading.details', i % 2 ? `${k} has a ${low(c)} ${t}. What colour is the ${t}?` : `${k} sees a ${low(c)} ${t}. What colour is it?`, c, rot(COL, i), 'colour-detail-' + (i % 2));
+  });
+  [['Mother', 'rice'], ['Father', 'tea'], ['Grandmother', 'bread'], ['Sister', 'mangoes'], ['Brother', 'carrots'], ['Grandfather', 'bananas']].forEach(([f, food], i) => {
+    const frames = [`${f} is cooking ${food}. Who is cooking?`, `${f} buys ${food} at the market. Who goes to the market?`, `${f} shares ${food} with us. Who shares?`];
+    E('reading.details', frames[i % 3], f, rot(FAM, i), 'family-' + (i % 3));
+  });
+  [['Fish', 'Water'], ['Bird', 'Tree'], ['Cat', 'House'], ['Camel', 'Sand'], ['Children', 'School']].forEach(([who, place], i) => {
+    E('reading.details', `The ${low(who)} ${who === 'Children' ? 'are' : 'is'} in the ${low(place)}. Where ${who === 'Children' ? 'are they' : 'is it'}?`, place, rot(['Water', 'Tree', 'House', 'Sand', 'School'], i), 'where');
+  });
+  [[3, 'mangoes'], [2, 'bananas'], [4, 'oranges'], [1, 'apple']].forEach(([n, w], i) => {
+    const k = KIDS[i + 6][0], o = COUNTABLE.find(c => c[1] === w || c[0] === w);
+    E('reading.details', `${k} eats ${low(NUM[n - 1])} ${w}. How many ${o[1]} does ${k} eat?`, cnt(n, o), near(n).map(m => cnt(m, o)), 'eat-count');
+  });
+  // ---------- Reading: what happens first, next, last ----------
+  const VERB = ['runs', 'jumps', 'eats', 'sleeps', 'drinks', 'swims', 'walks', 'sings'];
+  for (let i = 0; i < 14; i++) {
+    const pool = ['Cat', 'Dog', 'Cow', 'Goat', 'Lion', 'Zebra', 'Elephant', 'Giraffe', 'Hippo', 'Donkey', 'Sheep', 'Chicken'];
+    const x = pool[i % pool.length], y = pool[(i + 5) % pool.length], z = pool[(i + 8) % pool.length], v = VERB[i % VERB.length];
+    const frames = [[`First the ${low(x)} ${v}. Then the ${low(y)} ${v}. Who ${v} first?`, x], [`First the ${low(x)} ${v}. Then the ${low(y)} ${v}. Who ${v} second?`, y],
+      [`The ${low(x)} ${v} first, the ${low(y)} ${v} next. Who comes next?`, y], [`The ${low(y)} ${v} after the ${low(x)}. Who ${v} first?`, x]];
+    const [t, ans] = frames[i % 4];
+    E('reading.sequence', t, ans, [x, y, z].filter(w => w !== ans), 'order-' + (i % 4));
+  }
+  for (let i = 0; i < 8; i++) {
+    const [k, p] = KIDS[(i * 5) % KIDS.length], f1 = FRU[i % FRU.length], f2 = FRU[(i + 3) % FRU.length], f3 = FRU[(i + 5) % FRU.length];
+    const s = p === 'her' ? 'she' : 'he';
+    const frames = [[`${k} eats ${a_(f1)}, then ${a_(f2)}. What does ${s} eat last?`, f2], [`${k} eats ${a_(f1)} first and ${a_(f2)} after. What does ${s} eat first?`, f1],
+      [`${k} buys ${a_(f1)}, then ${a_(f2)}, then ${a_(f3)}. What does ${s} buy last?`, f3], [`${k} picks ${a_(f1)}, then ${a_(f2)}, then ${a_(f3)}. What comes first?`, f1]];
+    const [t, ans] = frames[i % 4];
+    E('reading.sequence', t, ans, [f1, f2, f3].filter(w => w !== ans).concat(f3 === ans ? [] : []), 'fruit-order-' + (i % 4));
+  }
+  [['First we wash with soap. Then we eat bread. What do we use first?', 'Soap', ['Bread', 'Pen']],
+    ['Mum buys milk, then bread, then rice. What does she buy first?', 'Milk', ['Bread', 'Rice']],
+    ['We wake up, wash, then go to school. Where do we go last?', 'School', ['House', 'Tree']],
+    ['The sun comes up. Then we eat bread and drink tea. What comes up first?', 'Sun', ['Bread', 'Tea']],
+    ['First Dad reads a book. Then he writes with a pen. What does he use last?', 'Pen', ['Book', 'Ball']],
+    ['Asha plants a tree, then she gives it water. What does she give it after?', 'Water', ['Tree', 'Sand']]]
+    .forEach(([t, a, w], i) => E('reading.sequence', t, a, w, 'day-order-' + (i % 2)));
+  // ---------- Reading: riddles and sounds ----------
+  [['moo', 'Cow'], ['baa', 'Sheep'], ['meh meh', 'Goat'], ['hee-haw', 'Donkey'], ['meow', 'Cat'], ['woof woof', 'Dog'], ['cluck cluck', 'Chicken'],
+    ['tweet tweet', 'Bird'], ['roar', 'Lion'], ['hee hee hee, in the night', 'Hyena']].forEach(([snd, an], i) => {
+    const frames = [`It says “${snd}”. Which animal is it?`, `Listen: “${snd}”. Who says that?`, `Who says “${snd}”?`];
+    E('reading.inference', frames[i % 3], an, rot(['Cow', 'Sheep', 'Goat', 'Donkey', 'Cat', 'Dog', 'Chicken', 'Bird', 'Lion', 'Hyena', 'Zebra', 'Fish'], i, 2, [an]), 'sound-' + (i % 3));
+  });
+  const RIDDLES = [
+    ['It is long and yellow. We peel it.', 'Banana', FRU], ['It is round, orange and full of juice.', 'Orange', FRU], ['It is green outside and red inside.', 'Watermelon', FRU],
+    ['It has spiky leaves on top.', 'Pineapple', FRU], ['It is sweet and yellow inside, with one big seed.', 'Mango', FRU], ['It is soft and green with a big round seed.', 'Avocado', FRU],
+    ['It is small, green and very sour.', 'Lime', FRU], ['It is red, round and crunchy.', 'Apple', FRU], ['It is red and we cook it in the sauce.', 'Tomato', [...VEG, ...FRU]],
+    ['It is long and orange and grows under the ground.', 'Carrot', [...VEG, ...FRU]], ['When we cut it, our eyes cry.', 'Onion', [...VEG, ...FRU]],
+    ['It is hot and bright in the sky.', 'Sun', THG], ['It has pages with pictures and words.', 'Book', THG], ['We write with it.', 'Pen', THG], ['It is round and we kick it.', 'Ball', THG],
+    ['It has four wheels and goes “beep beep”.', 'Car', THG], ['We sleep in it at night.', 'House', THG], ['It is tall with green leaves and gives shade.', 'Tree', THG],
+    ['It makes bubbles when we wash.', 'Soap', THG], ['It is white and comes from a cow.', 'Milk', FOOD], ['We drink it when we are thirsty. It has no colour.', 'Water', FOOD],
+    ['It is sweet. We put it in tea.', 'Sugar', FOOD], ['It makes food taste salty.', 'Salt', FOOD], ['It is baked and we eat it with tea.', 'Bread', FOOD],
+    ['It has black and white stripes.', 'Zebra', WILD], ['It has a very long neck.', 'Giraffe', WILD], ['It has a long trunk and big ears.', 'Elephant', WILD],
+    ['It has sharp teeth and lives in the river.', 'Crocodile', WILD], ['It has a hump and walks on sand.', 'Camel', WILD], ['It is pink and stands on one leg.', 'Flamingo', WILD],
+    ['It is a big bird that runs fast but cannot fly.', 'Ostrich', WILD], ['It is the fastest runner of all.', 'Cheetah', WILD], ['It has eight long arms and lives in the sea.', 'Octopus', SEA],
+    ['It carries its house, a hard shell, on its back.', 'Turtle', SEA], ['It has a horn on its nose.', 'Rhino', WILD], ['It has a huge mouth and stays in the river all day.', 'Hippo', WILD],
+    ['It is the biggest animal in the sea.', 'Whale', SEA], ['It can change its colour.', 'Chameleon', ['Chameleon', 'Lion', 'Cow', 'Dog']], ['It is colourful and can talk like us.', 'Parrot', ['Parrot', 'Fish', 'Goat', 'Cow']],
+    ['It is black and white, swims well, but cannot fly.', 'Penguin', ['Penguin', 'Bird', 'Zebra', 'Cat']], ['It is a big, spotted cat that climbs trees.', 'Leopard', WILD],
+  ];
+  const THINGS_END = ['What is it?', 'Guess! Which one is it?', 'Tap the answer.'], ANIMAL_END = ['Which animal is it?', 'Guess the animal!', 'Who is it?'];
+  RIDDLES.forEach(([t, ans, list], i) => {
+    const animal = ANI.includes(ans);
+    E('reading.inference', t + ' ' + (animal ? ANIMAL_END : THINGS_END)[i % 3], ans, rot(list, i, 2, [ans]), 'riddle-' + (i % 3));
+  });
+  // ---------- Reading: what is the story about ----------
+  const STORIES = [
+    ['The hippo swims in the river all day. The hippo is happy.', 'Hippo', WILD], ['A little goat climbs a rock. It eats green grass.', 'Goat', FARM],
+    ['The dog runs to the gate. It waves its tail at Juma.', 'Dog', [...HOME, ...FARM]], ['A big elephant sprays water on its back. Splash!', 'Elephant', WILD],
+    ['The cat drinks milk and then sleeps on the chair.', 'Cat', [...HOME, ...FARM]], ['The zebra and her baby walk to the water.', 'Zebra', WILD],
+    ['A dolphin jumps out of the sea. It smiles at the boat.', 'Dolphin', SEA], ['The flamingo stands in the lake on one pink leg.', 'Flamingo', WILD],
+    ['Grandmother tells a story under the mango tree.', 'Grandmother', FAM], ['Father fixes the car and washes his hands.', 'Father', FAM],
+    ['My sister reads a book and draws a sun.', 'Sister', FAM], ['Brother kicks the ball. Goal!', 'Brother', FAM],
+    ['The mango is yellow and sweet. We share it.', 'Mango', FRU], ['The ball rolls down the hill and into the grass.', 'Ball', THG],
+    ['The sun comes up. The sky is bright and warm.', 'Sun', THG], ['The tree grows tall. Birds sing in its branches.', 'Tree', THG],
+    ['The turtle walks slowly to the sea.', 'Turtle', SEA], ['The camel carries water across the sand.', 'Camel', WILD],
+  ];
+  const storyQ = ['Who is the story about?', 'What is the story about?', 'Which picture tells the story?', 'Tap the picture for this story.'];
+  STORIES.forEach(([t, ans, list], i) => E('reading.summary', `Listen: ${t} ${storyQ[i % 4]}`, ans, rot(list, i, 2, [ans]), 'story-' + (i % 4)));
+
+  // ---------- English: first sounds ----------
+  const WORDS = ['Ball', 'Book', 'Banana', 'Bread', 'Car', 'Cat', 'Cow', 'Carrot', 'Camel', 'Dog', 'Donkey', 'Dolphin', 'Fish', 'Father', 'Goat', 'Giraffe',
+    'House', 'Hand', 'Hippo', 'Lion', 'Leg', 'Lime', 'Mango', 'Milk', 'Mouth', 'Mother', 'Nose', 'Orange', 'Onion', 'Octopus', 'Pen', 'Parrot', 'Pineapple',
+    'Rice', 'Rhino', 'Sun', 'Salt', 'Soap', 'Sheep', 'Sand', 'Tree', 'Tea', 'Tomato', 'Turtle', 'Water', 'Whale', 'Zebra', 'Apple', 'Avocado', 'Eye', 'Elephant'];
+  const first = w => w[0].toLowerCase();
+  WORDS.forEach((w, i) => {
+    const others = rot(WORDS, i * 2, 6).filter(x => first(x) !== first(w)).slice(0, 2);
+    const same = WORDS.filter(x => x !== w && first(x) === first(w));
+    const frames = [`Which picture starts with “${first(w)}”?`, `Find a word that begins with the sound “${first(w)}”.`,
+      same.length ? `Which one starts like “${low(same[i % same.length])}”?` : `Tap the picture that starts with “${first(w)}”.`,
+      `Say it with Nuru: “${first(w)}, ${first(w)}, ${low(w)}”. Tap ${low(w)}.`];
+    E('english.sounds', frames[i % 4], w, others, 'sound-' + (i % 4));
+  });
+  // ---------- English: naming words ----------
+  const CATS = [['animal', ANI], ['fruit', FRU], ['colour', COL], ['part of the body', BODY], ['person in a family', FAM], ['drink', ['Milk', 'Tea', 'Water']],
+    ['farm animal', FARM], ['sea animal', SEA], ['vegetable', VEG], ['wild animal', WILD.slice(0, 12)]];
+  const NOT_FOR = { 'fruit': VEG, 'sea animal': ['Penguin', 'Turtle', 'Hippo', 'Crocodile', 'Flamingo'], 'wild animal': [...WILD, 'Parrot', 'Chameleon', 'Penguin', 'Bird', ...SEA], 'farm animal': [...HOME, 'Bird'], 'vegetable': FRU, 'drink': FOOD };
+  const notIn = (list, c) => [...FRU, ...THG, ...BODY, ...FAM, ...COL, ...ANI, ...VEG, ...FOOD].filter(x => !list.includes(x) && !(NOT_FOR[c] || []).includes(x));
+  const catFrames = [c => `Tap the ${c}.`, c => `Which one is ${a_(c).replace(/^an? /, m => m)}?`, c => `Find the ${c}.`, c => `Where is the ${c}?`];
+  CATS.forEach(([c, list], ci) => catFrames.forEach((f, fi) => {
+    const ans = list[(ci + fi * 3) % list.length], others = rot(notIn(list, c), ci * 7 + fi * 5, 2);
+    E('english.words', f(c), ans, others, 'category-' + fi);
+  }));
+  // ---------- English: action words ----------
+  [['Which one can fly?', 'Bird', ['Fish', 'Car']], ['Who flies over the lake?', 'Flamingo', ['Hippo', 'Cow']], ['Which one can swim?', 'Fish', ['Lion', 'Book']],
+    ['Who swims in the deep sea?', 'Whale', ['Goat', 'Camel']], ['Which one can roll down a hill?', 'Ball', ['Tree', 'House']], ['Which one can we read?', 'Book', ['Ball', 'Sun']],
+    ['Which one can we drive?', 'Car', ['Tree', 'Dog']], ['Which one barks?', 'Dog', ['Cat', 'Cow']], ['Which one gives us milk?', 'Cow', ['Dog', 'Lion']],
+    ['Which one lays eggs?', 'Chicken', ['Cow', 'Goat']], ['Which one climbs trees?', 'Baboon', ['Hippo', 'Fish']], ['Which one runs very fast?', 'Cheetah', ['Turtle', 'Cow']],
+    ['Which one can we kick?', 'Ball', ['Book', 'Bread']], ['Which one can we peel?', 'Banana', ['Pen', 'Ball']], ['Which one can we drink?', 'Milk', ['Bread', 'Sand']],
+    ['Which one can we cut and eat with tea?', 'Bread', ['Book', 'Car']], ['Which one carries heavy loads?', 'Donkey', ['Cat', 'Bird']], ['Which one shines in the day?', 'Sun', ['Tree', 'Pen']],
+    ['Which one can we write with?', 'Pen', ['Mango', 'Sun']], ['Which one grows tall from a seed?', 'Tree', ['Car', 'Book']], ['Which one hops and croaks?', 'Frog', ['Cow', 'Car']],
+    ['Which one jumps out of the sea?', 'Dolphin', ['Camel', 'Goat']], ['Which one purrs on your lap?', 'Cat', ['Lion', 'Rhino']], ['Which one says “cock-a-doodle-doo” in the morning?', 'Chicken', ['Cat', 'Fish']],
+    ['Which one can talk like people?', 'Parrot', ['Fish', 'Goat']], ['Which one crawls slowly with a shell?', 'Turtle', ['Cheetah', 'Bird']], ['Which one can we bounce?', 'Ball', ['Bread', 'Rice']],
+    ['Which one do we brush every morning?', 'Mouth', ['Leg', 'Hand']], ['Which one do we wave hello with?', 'Hand', ['Nose', 'Leg']]]
+    .forEach(([t, a, w], i) => E('english.sentences', t, a, w, 'action-' + (i % 5)));
+  // ---------- English: word meanings ----------
+  [['puppy', 'Dog'], ['kitten', 'Cat'], ['chick', 'Chicken'], ['calf', 'Cow'], ['kid', 'Goat'], ['lamb', 'Sheep'], ['cub', 'Lion'], ['foal', 'Donkey']].forEach(([b, m], i) => {
+    const frames = [`A ${b} is a baby animal. Tap its mother.`, `Whose baby is a ${b}?`, `A ${b} grows up to be a…`];
+    E('english.meaning', frames[i % 3], m, rot([...FARM, ...HOME, 'Lion', 'Fish', 'Bird'], i, 2, [m]), 'baby-' + (i % 3));
+  });
+  [['hot', 'Sun', ['Water', 'Milk']], ['sweet', 'Sweets', ['Salt', 'Onion']], ['sour', 'Lime', ['Sugar', 'Bread']], ['salty', 'Salt', ['Sugar', 'Milk']],
+    ['wet', 'Water', ['Sand', 'Bread']], ['soft', 'Bread', ['Pen', 'Car']], ['round', 'Ball', ['Pen', 'Banana']], ['long', 'Banana', ['Orange', 'Apple']],
+    ['tall', 'Giraffe', ['Chicken', 'Cat']], ['tiny', 'Meerkat', ['Elephant', 'Hippo']], ['heavy', 'Elephant', ['Bird', 'Cat']], ['fast', 'Cheetah', ['Turtle', 'Hippo']],
+    ['slow', 'Turtle', ['Cheetah', 'Zebra']], ['spiky', 'Pineapple', ['Banana', 'Apple']], ['striped', 'Zebra', ['Lion', 'Cow']], ['spotted', 'Leopard', ['Zebra', 'Lion']],
+    ['pink', 'Flamingo', ['Crocodile', 'Zebra']], ['old', 'Grandfather', ['Brother', 'Sister']], ['bright', 'Sun', ['Book', 'Sand']], ['juicy', 'Orange', ['Bread', 'Rice']]]
+    .forEach(([adj, a, w], i) => {
+      const frames = [`Tap something ${adj}.`, `Which one is ${adj}?`, `Nuru says “${adj}”. Which picture is ${adj}?`, `Find the ${adj} one.`];
+      E('english.meaning', frames[i % 4], a, w, 'adjective-' + (i % 4));
+    });
+
+  // ---------- Science: living things ----------
+  const LIVE_Q = ['Which one is alive', 'Which one breathes', 'Which one grows bigger', 'Which one needs food', 'Which one can move by itself', 'Which one needs water to live', 'Which one is a living thing', 'Which one sleeps at night'];
+  for (let i = 0; i < 24; i++) {
+    const live = [...ANI, 'Tree'][(i * 7) % (ANI.length + 1)], d = rot(NOT_ALIVE, i, 2);
+    E('science.living', `${LIVE_Q[i % LIVE_Q.length]}: ${a_(d[0])}, ${a_(live)} or ${a_(d[1])}?`, live, d, 'alive-' + (i % 4));
+  }
+  for (let i = 0; i < 8; i++) {
+    const dead = NOT_ALIVE[(i * 3) % NOT_ALIVE.length], d = rot(ANI, i * 4, 2);
+    E('science.living', `Which one is not alive: ${a_(d[0])}, ${a_(dead)} or ${a_(d[1])}?`, dead, d, 'not-alive');
+  }
+  [['What does a baby cow drink?', 'Milk', ['Tea', 'Oil']], ['What do plants need to grow?', 'Water', ['Sweets', 'Ball']], ['What grows from a mango seed?', 'Tree', ['Car', 'Book']],
+    ['What do chickens come from?', 'Chicken', ['Fish', 'Cow']].slice(0, 0)].filter(x => x.length).forEach(([t, a, w]) => E('science.living', t, a, w, 'grow'));
+  // ---------- Science: things and what we use them for ----------
+  [['What do we wash our hands with?', 'Soap', ['Sand', 'Sugar']], ['What do we put in tea to make it sweet?', 'Sugar', ['Salt', 'Soap']], ['What makes food salty?', 'Salt', ['Sugar', 'Milk']],
+    ['What do we use to make chapati?', 'Flour', ['Sand', 'Soap']], ['What do we fry food in?', 'Oil', ['Water', 'Milk']], ['What do we cook with beans?', 'Rice', ['Sand', 'Soap']],
+    ['What comes from a cow?', 'Milk', ['Oil', 'Tea']], ['What do we drink when we are thirsty?', 'Water', ['Oil', 'Salt']], ['What do we drink hot in the morning?', 'Tea', ['Oil', 'Sand']],
+    ['What do children build castles with on the beach?', 'Sand', ['Sugar', 'Bread']], ['Which one melts in hot tea?', 'Sugar', ['Pen', 'Sand']], ['Which one is made from flour?', 'Bread', ['Milk', 'Mango']],
+    ['Which one has pages?', 'Book', ['Ball', 'Car']], ['Which one is round and bouncy?', 'Ball', ['Book', 'House']], ['Which one has a roof?', 'House', ['Car', 'Tree']],
+    ['Which one is soft to eat?', 'Bread', ['Pen', 'Sand']], ['Which one makes bubbles?', 'Soap', ['Rice', 'Salt']], ['Which one has ink inside?', 'Pen', ['Ball', 'Bread']],
+    ['Which one has wheels?', 'Car', ['Tree', 'Book']], ['What is white and makes bread?', 'Flour', ['Oil', 'Tea']], ['Which one do we eat with a spoon?', 'Rice', ['Ball', 'Pen']],
+    ['Which one is wet?', 'Water', ['Bread', 'Sand']], ['Which one do we cook in a pot with water?', 'Rice', ['Pen', 'Ball']], ['Which one gives juice when we squeeze it?', 'Orange', ['Bread', 'Book']],
+    ['Which one is dry and comes from the beach?', 'Sand', ['Water', 'Milk']], ['Which one do we pour on salad?', 'Oil', ['Sand', 'Soap']]]
+    .forEach(([t, a, w], i) => E('science.materials', t, a, w, 'use-' + (i % 4)));
+  // ---------- Science: where animals live ----------
+  const SAVANNAH = ['Lion', 'Zebra', 'Giraffe', 'Cheetah', 'Buffalo', 'Ostrich', 'Elephant', 'Rhino', 'Leopard', 'Hyena', 'Warthog'];
+  const HAB = [['in the sea', SEA, ['Penguin', 'Hippo', 'Crocodile', 'Flamingo']], ['in a river', ['Hippo', 'Crocodile'], [...SEA, 'Flamingo', 'Penguin']],
+    ['on a farm', FARM, [...HOME, 'Bird']], ['in a tree', ['Bird', 'Parrot', 'Chameleon', 'Baboon'], ['Leopard', 'Cat', 'Meerkat']], ['in our home', HOME, [...FARM, 'Bird', 'Parrot', 'Fish']],
+    ['in the savannah', SAVANNAH, [...WILD, 'Bird']], ['in the desert', ['Camel', 'Meerkat'], ['Ostrich', 'Lion', 'Cheetah', 'Hyena', 'Warthog', 'Bird']]];
+  const habFrames = [(p, x, y, z) => `Which animal lives ${p}: ${a_(x)}, ${a_(y)} or ${a_(z)}?`, p => `Which animal lives ${p}?`, p => `Who has a home ${p}?`];
+  let hi = 0;
+  HAB.forEach(([place, list, skip]) => list.forEach(an => {
+    const others = rot(ANI.filter(x => !list.includes(x) && !skip.includes(x)), hi * 3, 2);
+    const parts = [an, ...others].sort((a, b) => ((a.length * 7 + hi) % 5) - ((b.length * 7 + hi) % 5));
+    let f = hi % 3;
+    if (f && earlyTexts.has(habFrames[f](place))) f = 0;
+    E('science.habitats', f === 0 ? habFrames[0](place, ...parts) : habFrames[f](place), an, others, 'habitat-' + f);
+    hi++;
+  }));
+  [['Fish', 'Water'], ['Bird', 'Tree'], ['Cat', 'House'], ['Camel', 'Sand'], ['Dolphin', 'Water'], ['Parrot', 'Tree'], ['Dog', 'House'], ['Octopus', 'Water'], ['Chameleon', 'Tree'], ['Meerkat', 'Sand'], ['Hippo', 'Water'], ['Baboon', 'Tree']]
+    .forEach(([an, place], i) => {
+      const frames = [`Where does the ${low(an)} live?`, `Where does a ${low(an)} sleep?`, `Where can we find a ${low(an)}?`];
+      E('science.habitats', frames[i % 3], place, ['Water', 'Tree', 'House', 'Sand'].filter(p => p !== place).slice(i % 2, i % 2 + 2), 'where-' + (i % 3));
+    });
+  // ---------- Science: our body, senses and weather ----------
+  [['What do we use to see?', 'Eye', ['Nose', 'Mouth']], ['What do we use to smell a flower?', 'Nose', ['Eye', 'Hand']], ['What do we use to taste food?', 'Mouth', ['Leg', 'Eye']],
+    ['What do we use to clap?', 'Hand', ['Leg', 'Nose']], ['What do we use to kick a ball?', 'Leg', ['Hand', 'Eye']], ['Where do we wear a hat?', 'Head', ['Leg', 'Hand']],
+    ['What do we use to write?', 'Hand', ['Nose', 'Leg']], ['What do we use to jump?', 'Leg', ['Mouth', 'Eye']], ['What do we use to smile?', 'Mouth', ['Leg', 'Hand']],
+    ['What do we use to look at a book?', 'Eye', ['Leg', 'Mouth']], ['What do we use to smell bread?', 'Nose', ['Hand', 'Leg']], ['Point to the part we think with.', 'Head', ['Leg', 'Hand']],
+    ['What gives us light in the day?', 'Sun', ['Book', 'Car']], ['What do plants drink?', 'Water', ['Milk', 'Oil']], ['What dries our clothes outside?', 'Sun', ['Water', 'Tree']],
+    ['When it rains, what falls from the sky?', 'Water', ['Sand', 'Sugar']], ['What gives us shade on a hot day?', 'Tree', ['Sun', 'Ball']], ['What do we need to keep our hands clean?', 'Soap', ['Sand', 'Oil']],
+    ['What do we use to eat an orange?', 'Mouth', ['Leg', 'Nose']], ['What do we use to walk to school?', 'Leg', ['Eye', 'Mouth']], ['Which part of us has a nose and eyes?', 'Head', ['Leg', 'Hand']],
+    ['What can we drink to stay healthy?', 'Water', ['Oil', 'Salt']], ['Which one is hot in the sky at noon?', 'Sun', ['Tree', 'House']], ['What do we use to hold a cup?', 'Hand', ['Leg', 'Eye']]]
+    .forEach(([t, a, w], i) => E('science.investigate', t, a, w, 'body-' + (i % 4)));
+
+  // ---------- Writing readiness: colours ----------
+  COL.forEach((c, i) => E('writing.capitals', [`Tap the colour ${low(c)}.`, `Find ${low(c)}.`, `Where is ${low(c)}?`][i % 3], c, rot(COL, i, 2, [c]), 'tap-colour-' + (i % 3)));
+  [['a banana', 'Yellow'], ['a tomato', 'Red'], ['grass', 'Green'], ['the sky', 'Blue'], ['milk', 'White'], ['the night sky', 'Black'], ['the sun in a drawing', 'Yellow'],
+    ['a lime', 'Green'], ['the sea', 'Blue'], ['salt', 'White'], ['the inside of a watermelon', 'Red'], ['an avocado', 'Green'], ['snow on Kilimanjaro', 'White'], ['the leaves of a tree', 'Green'],
+    ['an apple', 'Red'], ['a ripe mango inside', 'Yellow'], ['flour', 'White'], ['a crow', 'Black']].forEach(([thing, c], i) => {
+    const frames = [`What colour is ${thing}?`, `Which colour do we see on ${thing}?`, `Colour ${thing}. Which colour do you need?`];
+    E('writing.capitals', frames[i % 3], c, rot(COL, i + 2, 2, [c]), 'colour-of-' + (i % 3));
+  });
+  E('writing.capitals', 'Which colour is not on the Tanzanian flag?', 'Red', ['Green', 'Blue']);
+  E('writing.capitals', 'Which one do we use to write and draw?', 'Pen', ['Ball', 'Bread']);
+  E('writing.capitals', 'Which one do we draw pictures in?', 'Book', ['Water', 'Rice']);
+  // ---------- Writing readiness: number order ----------
+  for (let n = 1; n <= 9; n++) E('writing.order', [`Which number comes after ${low(NUM[n - 1])}?`, `Count with Nuru: ${NUM.slice(Math.max(0, n - 2), n).map(low).join(', ')}… What comes next?`][n % 2], NUM[n], [NUM[(n + 2) % 10], NUM[n - 1]].filter(x => x !== NUM[n]).concat([NUM[(n + 4) % 10]]).slice(0, 2), 'after-' + (n % 2));
+  for (let n = 2; n <= 10; n++) E('writing.order', `Which number comes before ${low(NUM[n - 1])}?`, NUM[n - 2], [NUM[n - 1], NUM[(n + 2) % 10]].filter(x => x !== NUM[n - 2]), 'before');
+  [[1, 3, 5], [2, 4, 6], [1, 2, 4], [3, 5, 6], [2, 5, 3], [4, 1, 6]].forEach((set, i) => {
+    const big = Math.max(...set), small = Math.min(...set), ask = i % 2 ? 'smallest' : 'biggest', ans = i % 2 ? small : big;
+    E('writing.order', `Which is the ${ask} number: ${set.map(n => low(NUM[n - 1])).join(', ')}?`, NUM[ans - 1], set.filter(n => n !== ans).map(n => NUM[n - 1]), 'compare-number');
+  });
+  // ---------- Writing readiness: things that go together ----------
+  [['pen', 'Book', ['Fish', 'Lion']], ['soap', 'Water', ['Car', 'Book']], ['tea', 'Milk', ['Sand', 'Pen']], ['a fish', 'Water', ['Car', 'Bread']],
+    ['a bird', 'Tree', ['Car', 'Bread']], ['flour', 'Bread', ['Ball', 'Car']], ['a cow', 'Milk', ['Pen', 'Book']], ['a mango', 'Tree', ['Car', 'Pen']],
+    ['a camel', 'Sand', ['Book', 'Bread']], ['school', 'Book', ['Fish', 'Cow']], ['a hippo', 'Water', ['Pen', 'Bread']], ['a ball', 'Leg', ['Nose', 'Eye']],
+    ['Mother', 'Father', ['Ball', 'Sun']], ['Grandmother', 'Grandfather', ['Car', 'Pen']], ['Brother', 'Sister', ['Tree', 'Book']], ['rice', 'Salt', ['Cow', 'Donkey']],
+    ['a monkey', 'Banana', ['Sand', 'Soap']], ['a giraffe', 'Tree', ['Car', 'Book']], ['sugar', 'Tea', ['Sand', 'Soap']], ['a car', 'House', ['Fish', 'Banana']].slice(0, 0),
+    ['bread', 'Tea', ['Sand', 'Pen']], ['a pen', 'Hand', ['Leg', 'Nose']], ['a hat', 'Head', ['Leg', 'Hand']], ['a shoe', 'Leg', ['Head', 'Nose']]]
+    .filter(p => p.length).forEach(([x, ans, wrong], i) => {
+      const frames = [`Which one goes with ${x}?`, `${x[0].toUpperCase() + x.slice(1)} goes with… which one?`, `Match ${x} with its friend.`];
+      E('writing.connect', frames[i % 3], ans, wrong, 'pair-' + (i % 3));
+    });
+  [['What does a monkey like to eat?', 'Banana', ['Sand', 'Soap']], ['What does a giraffe eat from?', 'Tree', ['Car', 'House']], ['What does a cat like to drink?', 'Milk', ['Oil', 'Tea']],
+    ['Where does the car sleep at night?', 'House', ['Tree', 'Water']]].forEach(([t, a, w]) => E('writing.connect', t, a, w, 'eats'));
+  // ---------- Writing readiness: odd one out ----------
+  const GROUPS = [[FRU, 'food'], [FARM, 'animal'], [BODY, 'body'], [FAM, 'family'], [COL, 'colour'], [SEA, 'animal'], [WILD.slice(0, 10), 'animal'],
+    [['Ball', 'Book', 'Pen', 'Car'], 'thing'], [VEG, 'food'], [['Milk', 'Tea', 'Water'], 'drink']];
+  const oddFrames = ['Which one does not belong', 'Which one is different', 'Find the odd one out', 'Which one is not like the others'];
+  for (let i = 0; i < 40; i++) {
+    const [g, gk] = GROUPS[i % GROUPS.length], [o, ok] = GROUPS[(i * 3 + 4) % GROUPS.length];
+    if (gk === ok) continue;
+    const s1 = g[(i * 2) % g.length], s2 = g[(i * 2 + 1) % g.length], odd = o[(i * 5) % o.length];
+    if (s1 === s2) continue;
+    const order = [[s1, s2, odd], [s1, odd, s2], [odd, s1, s2]][i % 3];
+    E('writing.edit', `${oddFrames[i % 4]}: ${order.map(low).join(', ').replace(/, ([^,]+)$/, ' or $1')}?`, odd, [s1, s2], 'odd-' + (i % 4));
+  }
+
+  // ---------- General knowledge: everyday life ----------
+  [['Where do children learn?', 'School', ['House', 'Car']], ['Where do we sleep at night?', 'House', ['School', 'Car']], ['Which one takes us to town?', 'Car', ['House', 'Tree']],
+    ['What can we eat for breakfast?', 'Bread', ['Pen', 'Ball']], ['What do we play football with?', 'Ball', ['Book', 'Bread']], ['What do we take to school to read?', 'Book', ['Soap', 'Rice']],
+    ['What should we drink every day?', 'Water', ['Oil', 'Salt']], ['What do we use after playing in the mud?', 'Soap', ['Sugar', 'Sand']], ['What do we eat for lunch with beans?', 'Rice', ['Soap', 'Sand']],
+    ['What do we drink with bread in the morning?', 'Tea', ['Oil', 'Sand']], ['Where do we cook our food?', 'House', ['Car', 'Tree']], ['What do we write our name with?', 'Pen', ['Ball', 'Bread']],
+    ['What do we wear on our head when it is sunny?', 'Head', ['Leg', 'Hand']].slice(0, 0), ['Which fruit do we eat at break time?', 'Banana', ['Pen', 'Car']], ['Where does the teacher work?', 'School', ['Tree', 'Car']],
+    ['What helps us get clean in the bath?', 'Soap', ['Bread', 'Oil']], ['Which one do we ride in to the market?', 'Car', ['Book', 'Bread']], ['What do we play with at break?', 'Ball', ['Salt', 'Oil']]]
+    .filter(x => x.length).forEach(([t, a, w], i) => E('knowledge.everyday', t, a, w, 'everyday-' + (i % 3)));
+  // ---------- General knowledge: family and helpers ----------
+  [['Who is your mother’s mother?', 'Grandmother', ['Sister', 'Brother']], ['Who is your father’s father?', 'Grandfather', ['Brother', 'Mother']],
+    ['A boy in your family is your…', 'Brother', ['Sister', 'Grandmother']], ['A girl in your family is your…', 'Sister', ['Brother', 'Father']],
+    ['Who is your father’s wife?', 'Mother', ['Sister', 'Grandfather']], ['Who is your mother’s husband?', 'Father', ['Brother', 'Grandmother']],
+    ['Who is the oldest woman in the family?', 'Grandmother', ['Sister', 'Mother']], ['Who is the oldest man in the family?', 'Grandfather', ['Brother', 'Father']],
+    ['Your mum’s son is your…', 'Brother', ['Grandfather', 'Mother']], ['Your dad’s daughter is your…', 'Sister', ['Grandfather', 'Father']],
+    ['Who tells stories about long ago?', 'Grandmother', ['Brother', 'Sister']], ['Who is a mum or dad to your mum?', 'Grandfather', ['Brother', 'Sister']],
+    ['Who helps us at school?', 'Teacher', ['Ball', 'Car']].slice(0, 0), ['Tap the picture of a dad.', 'Father', ['Sister', 'Grandmother']], ['Tap the picture of a mum.', 'Mother', ['Brother', 'Grandfather']]]
+    .filter(x => x.length).forEach(([t, a, w], i) => E('knowledge.community', t, a, w, 'family-' + (i % 3)));
+  // ---------- General knowledge: Tanzania ----------
+  [['Which animal lives in the Serengeti?', 'Lion', ['Cat', 'Chicken']], ['Which animal walks in Tanzania’s parks with a long trunk?', 'Elephant', ['Dog', 'Fish']],
+    ['Which tall animal lives in Tanzania’s parks?', 'Giraffe', ['Chicken', 'Cat']], ['Which striped animal lives in Tanzania’s parks?', 'Zebra', ['Dog', 'Bird']],
+    ['Which fruit grows on trees in Tanzania?', 'Mango', ['Ball', 'Car']], ['Which animal swims near Zanzibar?', 'Dolphin', ['Camel', 'Goat']],
+    ['Which pink bird stands in Lake Manyara?', 'Flamingo', ['Chicken', 'Parrot']], ['Which animal has a horn and lives in Ngorongoro?', 'Rhino', ['Cow', 'Dog']],
+    ['Which big animal sleeps in Tanzania’s rivers?', 'Hippo', ['Cat', 'Goat']], ['Which fast spotted cat runs in the Serengeti?', 'Cheetah', ['Cat', 'Dog']],
+    ['Which fruit do we buy in Tanzania’s markets?', 'Pineapple', ['Book', 'Pen']], ['Which animal has big horns in the Serengeti herds?', 'Buffalo', ['Chicken', 'Cat']],
+    ['Which animal lays eggs on Tanzania’s beaches?', 'Turtle', ['Lion', 'Cow']], ['Which animal do farmers keep in Tanzania for milk?', 'Cow', ['Lion', 'Fish']],
+    ['Which bird is the biggest in the Serengeti?', 'Ostrich', ['Parrot', 'Chicken']], ['Which animal laughs at night in the Serengeti?', 'Hyena', ['Cow', 'Cat']],
+    ['Which big monkey lives near Lake Manyara?', 'Baboon', ['Fish', 'Cow']], ['Which fruit grows in Tanzania and is green outside, red inside?', 'Watermelon', ['Lime', 'Apple']],
+    ['Which green fruit with a big seed grows in Tanzania?', 'Avocado', ['Banana', 'Orange']], ['Which animal hides with spots in Tanzania’s trees?', 'Leopard', ['Zebra', 'Hippo']]]
+    .forEach(([t, a, w], i) => E('knowledge.tanzania', t, a, w, 'tanzania-' + (i % 3)));
+  // ---------- General knowledge: caring for our world ----------
+  [['What should we not waste?', 'Water', ['Sweets', 'Sand']], ['Which one gives us shade?', 'Tree', ['Car', 'Ball']], ['Where do birds make nests?', 'Tree', ['Car', 'Book']],
+    ['What do animals need to drink?', 'Water', ['Bread', 'Pen']], ['What should we plant to keep the air clean?', 'Tree', ['Ball', 'Car']], ['What do we give a thirsty plant?', 'Water', ['Salt', 'Oil']],
+    ['What helps the plants grow in the day?', 'Sun', ['Car', 'Pen']], ['Where should a fish stay?', 'Water', ['Sand', 'House']], ['Which one should we not cut down?', 'Tree', ['Bread', 'Book']],
+    ['What do we turn off after washing hands?', 'Water', ['Sun', 'Tree']], ['What can we reuse to draw on again?', 'Book', ['Water', 'Salt']],
+    ['Which one gives us fruit to eat?', 'Tree', ['Car', 'Pen']], ['Who needs clean rivers to live?', 'Hippo', ['Car', 'Book']], ['Which one keeps a town cool?', 'Tree', ['Car', 'Sand']],
+    ['What do bees and birds need to live?', 'Tree', ['Car', 'Ball']]]
+    .forEach(([t, a, w], i) => E('knowledge.environment', t, a, w, 'world-' + (i % 3)));
   /* Numbers above three, sharing and comparing are harder for the youngest children. */
   const big = new Set(['Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']);
+  const bigNumber = label => big.has(String(label).split(' ')[0]);
   Object.entries(pools).forEach(([id, pool]) => pool.forEach(q => {
     if (q.difficulty !== -1) return;
     q.early = true;
-    if (big.has(q.answer) || id === 'math.multiply' || id === 'writing.edit' || id === 'reading.sequence') q.hard = true;
+    if (q.choices.some(bigNumber) || /\b(four|five|six|seven|eight|nine|ten)\b/i.test(q.text) || id === 'math.multiply' || id === 'writing.edit' || id === 'reading.sequence') q.hard = true;
   }));
   return { skills,pools,domains:CURRICULUM_DOMAINS };
 })();

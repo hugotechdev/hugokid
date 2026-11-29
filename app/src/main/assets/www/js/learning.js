@@ -24,7 +24,7 @@ HK.nativeRoute = (route, app) => {
     if (Net.accessScreen() || HK.startingAccess) return;
     if (route === 'appTimeUp') {
       speak('Your time for ' + app + ' is up for today.');
-      modal(null, { iconName: 'clock', iconColor: 'var(--blue)', title: "Time's up", text: `Muda wa ${app} wa leo umekwisha. Twende tukasome au tucheze michezo ya kujifunza!`, buttons: [{ label: 'Sawa' }] });
+      modal(null, { iconName: 'clock', iconColor: 'var(--blue)', title: "Time's up", text: `Your time for ${app} is over for today. Let's read or play a learning game!`, buttons: [{ label: 'OK' }] });
     } else {
       speak("This app is not allowed");
       modal(null, { iconName: 'lock', iconColor: 'var(--coral)', title: 'Haijaruhusiwa', text: `${app} haiko kwenye orodha ya mzazi. Muombe mzazi akuruhusu.`, buttons: [{ label: 'Sawa' }] });

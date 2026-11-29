@@ -1,5 +1,18 @@
 /* English translations for legacy strings. */
 const I18N_EN = {
+"Sijaanza shule": "Not yet at school",
+"Awali - Baby Class": "Pre-primary: Baby Class",
+"Awali - Middle Class": "Pre-primary: Middle Class",
+"Awali - Pre-Unit": "Pre-primary: Pre-Unit",
+"Darasa la {0}": "Standard {0}",
+"Kidato cha {0}": "Form {0}",
+"Mwalimu binafsi": "Private tutor",
+"Hisabati": "Mathematics",
+"Sayansi": "Science",
+"Maarifa ya Jamii": "Social studies",
+"Uraia na Maadili": "Civics and values",
+"Dini": "Religion",
+"Michezo na Sanaa": "Sports and arts",
 "Familia": "Family",
 "Chakula": "Food",
 "Mwili": "Body",

@@ -171,38 +171,51 @@ Leadership|Revise a fair decision|A plan helps one group but makes access harder
     text, answer:String(answer), choices:[String(answer),...wrong.map(String)], context, explanation,
   });
   const numeric = (text,n,context='')=>statement(text,n,[n+1,n===0 ? 2 : n-1],context);
-  function mathItem(topic, level, i, seed, setting) {
+  /* Each maths game talks about its own things, so the same sum never reads the same way in two games. */
+  const THEMES={
+    racing:{things:['tyres','fuel cans','cones','flags','spanners'],people:'mechanics',place:'Pit stop',box:'toolbox',boxes:'toolboxes'},
+    penalty:{things:['footballs','cones','bibs','water bottles','socks'],people:'players',place:'Training ground',box:'kit bag',boxes:'kit bags'},
+    bubbles:{things:['bubbles','soap drops','sparkles','rainbows','pops'],people:'friends',place:'Bubble park',box:'bucket',boxes:'buckets'},
+    balloons:{things:['balloons','ribbons','stars','party hats','sweets'],people:'guests',place:'Party room',box:'party box',boxes:'party boxes'},
+    market:{things:['mangoes','bananas','coins','oranges','tomatoes'],people:'shoppers',place:'Market stall',box:'basket',boxes:'baskets'},
+    shapes:{things:['triangles','squares','circles','blocks','tiles'],people:'builders',place:'Shape workshop',box:'tray',boxes:'trays'},
+  };
+  const pickV=(list,n)=>list[((n%list.length)+list.length)%list.length];
+  function mathItem(topic, level, i, seed, setting, id) {
     const a=topic===0 ? i+1+(seed%4) : level+i+seed;
     const b=2+i+(seed%3);
     const c=3+(i%3);
     const total=a+b;
     const share=b*c;
-    const note='Mission: '+setting+'.';
+    const th=THEMES[id]||{things:['items','objects','pieces','things','parts'],people:'friends',place:'Mission: '+setting,box:'box',boxes:'boxes'};
+    const t=pickV(th.things,i+seed), t2=pickV(th.things,i+seed+2), v=i+seed;
+    const note=th.place+'.';
+    const say=(...forms)=>{ const x=pickV(forms,v); return x[0].toUpperCase()+x.slice(1); };
     switch (topic) {
-      case 0: return numeric('How many marks do you see?',a,Array(a).fill('●').join(' '));
-      case 1: return numeric('One group has '+a+' objects and another has '+total+'. How many more are in the larger group?',b,note);
-      case 2: return numeric('What number has '+b+' tens and '+c+' ones?',10*b+c,note);
-      case 3: return numeric('One group has '+a+'. Another group has '+b+'. How many altogether?',total,note);
-      case 4: return numeric(a+' + □ = '+total+'. What belongs in the box?',b,note);
-      case 5: return numeric('Start at '+(7+i)+'. Add '+(b+5)+' by making a ten first. What total do you reach?',12+i+b,note);
-      case 6: return numeric('Add '+a+', '+b+' and '+c+'. What is the total?',total+c,note);
-      case 7: return numeric('Start with '+total+'. Take away '+b+'. How many remain?',a,note);
-      case 8: return numeric('What is the difference between '+(total+c)+' and '+a+'?',b+c,note);
-      case 9: return numeric('After removing '+b+', '+a+' remain. How many were there at the start?',total,note);
-      case 10: return numeric('There are '+c+' groups with '+b+' in each. How many in all?',share,note);
-      case 11: return numeric('How many spaces in '+c+' rows of '+a+'?',c*a,note);
-      case 12: return numeric('A supply list needs '+a+' items. Make '+c+' times that number. How many?',a*c,note);
-      case 13: return numeric('Share '+share+' items equally among '+c+' people. How many does each get?',b,note);
-      case 14: return numeric('Make groups of '+b+' from '+(share+b+i*b)+'. How many full groups?',c+1+i,note);
-      case 15: return numeric('Pack '+(share+1+i%b)+' items in bundles of '+b+'. How many are left over?',1+i%b,note);
-      case 16: return numeric('What is one half of '+(2*a)+'?',a,note);
-      case 17: return numeric('What is one third of '+(3*a)+'?',a,note);
-      case 18: return numeric('What is three quarters of '+(4*a)+'?',3*a,note);
-      case 19: return numeric('Fill the missing top number: 1/2 = □/'+(2*b)+'.',b,note);
-      case 20: return numeric('Start with '+a+' supplies, collect '+b+' more, then deliver '+c+'. How many are left?',total-c,note);
-      case 21: return numeric('There are '+c+' trays of '+a+' plus '+b+' loose pieces. How many pieces altogether?',c*a+b,note);
-      case 22: return numeric('Each box holds '+b+' pieces. How many boxes do you need for '+(share+1)+' pieces, including the final partly filled box?',c+1,note);
-      case 23: return numeric('Start with '+(3*a+b)+', use '+b+', then save a third of what is left. How many do you save?',a,note);
+      case 0: return numeric(say('How many marks do you see?','Count the marks. How many?','How many '+t+' are shown by the marks?'),a,Array(a).fill('●').join(' '));
+      case 1: return numeric(say('One group has '+a+' '+t+' and another has '+total+'. How many more are in the larger group?','You have '+a+' '+t+'. Your friend has '+total+'. How many more does your friend have?','How many more is '+total+' than '+a+'?'),b,note);
+      case 2: return numeric(say('What number has '+b+' tens and '+c+' ones?','Write the number made of '+b+' tens and '+c+' ones.',b+' bundles of ten '+t+' and '+c+' single ones. How many '+t+'?'),10*b+c,note);
+      case 3: return numeric(say('One group has '+a+' '+t+'. Another group has '+b+'. How many altogether?','There are '+a+' '+t+' and '+b+' '+t2+'. How many things in total?','Add '+a+' and '+b+'. What do you get?'),total,note);
+      case 4: return numeric(say(a+' + □ = '+total+'. What belongs in the box?','What number makes '+a+' + ? = '+total+'?','You have '+a+' '+t+' and need '+total+'. How many more do you need?'),b,note);
+      case 5: return numeric(say('Start at '+(7+i)+'. Add '+(b+5)+' by making a ten first. What total do you reach?','Make a ten to add '+(7+i)+' + '+(b+5)+'. What is the total?',(7+i)+' '+t+' and '+(b+5)+' more. Use a ten to find the total.'),12+i+b,note);
+      case 6: return numeric(say('Add '+a+', '+b+' and '+c+'. What is the total?','Three '+th.people+' bring '+a+', '+b+' and '+c+' '+t+'. How many in all?','What is '+a+' + '+b+' + '+c+'?'),total+c,note);
+      case 7: return numeric(say('Start with '+total+'. Take away '+b+'. How many remain?','There are '+total+' '+t+'. '+b+' are used. How many are left?',total+' − '+b+' = ?'),a,note);
+      case 8: return numeric(say('What is the difference between '+(total+c)+' and '+a+'?','How far apart are '+a+' and '+(total+c)+'?','One team has '+(total+c)+' '+t+', the other has '+a+'. What is the difference?'),b+c,note);
+      case 9: return numeric(say('After removing '+b+', '+a+' remain. How many were there at the start?','Some '+t+' were in the '+th.box+'. '+b+' were taken and '+a+' are left. How many were there first?','□ − '+b+' = '+a+'. What is □?'),total,note);
+      case 10: return numeric(say('There are '+c+' groups with '+b+' in each. How many in all?',c+' '+th.people+' each have '+b+' '+t+'. How many '+t+' altogether?','What is '+c+' × '+b+'?'),share,note);
+      case 11: return numeric(say('How many spaces in '+c+' rows of '+a+'?',t+' are set out in '+c+' rows of '+a+'. How many are there?','An array has '+c+' rows and '+a+' columns. How many in total?'),c*a,note);
+      case 12: return numeric(say('A supply list needs '+a+' items. Make '+c+' times that number. How many?','We need '+c+' times as many '+t+' as '+a+'. How many is that?','Multiply '+a+' by '+c+'.'),a*c,note);
+      case 13: return numeric(say('Share '+share+' items equally among '+c+' people. How many does each get?','Share '+share+' '+t+' equally between '+c+' '+th.people+'. How many each?','What is '+share+' ÷ '+c+'?'),b,note);
+      case 14: return numeric(say('Make groups of '+b+' from '+(share+b+i*b)+'. How many full groups?','Put '+(share+b+i*b)+' '+t+' into sets of '+b+'. How many sets?','How many '+b+'s are in '+(share+b+i*b)+'?'),c+1+i,note);
+      case 15: return numeric(say('Pack '+(share+1+i%b)+' items in bundles of '+b+'. How many are left over?','Pack '+(share+1+i%b)+' '+t+' into bags of '+b+'. How many are left outside the bags?','What is the remainder when '+(share+1+i%b)+' is divided by '+b+'?'),1+i%b,note);
+      case 16: return numeric(say('What is one half of '+(2*a)+'?','Half of the '+(2*a)+' '+t+' are used. How many is that?','Split '+(2*a)+' into two equal parts. How big is each part?'),a,note);
+      case 17: return numeric(say('What is one third of '+(3*a)+'?','A third of '+(3*a)+' '+t+' go to each team. How many does a team get?','Share '+(3*a)+' into three equal parts. How big is one part?'),a,note);
+      case 18: return numeric(say('What is three quarters of '+(4*a)+'?','Three quarters of '+(4*a)+' '+t+' are ready. How many are ready?','Find ¾ of '+(4*a)+'.'),3*a,note);
+      case 19: return numeric(say('Fill the missing top number: 1/2 = □/'+(2*b)+'.','Which number makes 1/2 equal to □/'+(2*b)+'?','Half of '+(2*b)+' '+t+' is how many?'),b,note);
+      case 20: return numeric(say('Start with '+a+' supplies, collect '+b+' more, then deliver '+c+'. How many are left?','You have '+a+' '+t+', get '+b+' more and give away '+c+'. How many now?',a+' + '+b+' − '+c+' = ?'),total-c,note);
+      case 21: return numeric(say('There are '+c+' trays of '+a+' plus '+b+' loose pieces. How many pieces altogether?',c+' '+th.boxes+' hold '+a+' '+t+' each, and '+b+' more are loose. How many in total?','What is '+c+' × '+a+' + '+b+'?'),c*a+b,note);
+      case 22: return numeric(say('Each box holds '+b+' pieces. How many boxes do you need for '+(share+1)+' pieces, including the final partly filled box?','A '+th.box+' fits '+b+' '+t+'. How many are needed for '+(share+1)+' '+t+'?','How many groups of '+b+' are needed to hold '+(share+1)+'? Count a part group too.'),c+1,note);
+      case 23: return numeric(say('Start with '+(3*a+b)+', use '+b+', then save a third of what is left. How many do you save?','From '+(3*a+b)+' '+t+', '+b+' are used. One third of the rest is kept. How many are kept?','Take '+b+' from '+(3*a+b)+', then find one third. What is the answer?'),a,note);
     }
     throw new Error('Unknown maths objective');
   }
@@ -213,27 +226,32 @@ Leadership|Revise a fair decision|A plan helps one group but makes access harder
     'Describe a quiet place. Include one sound a visitor could hear.',
     'End a short story in which a missing object is found just in time.',
   ];
-  function englishItems(index) {
+  function englishItems(index, vary=0) {
     const row=english[index];
     const peers=english.filter(r=>r!==row && r[0]===row[0]);
     const alternatives=peers.slice(0,2);
     const primary=statement(row[6],row[3],[row[4],row[5]],row[2]);
     const tasks=[
       primary,
-      statement('Which completed reading fits this clue?',row[7],alternatives.map(r=>r[7]),row[2]),
-      statement('Which instruction would help you solve the clue?',row[1], alternatives.map(r=>r[1]), row[2]+' · '+row[6]),
+      statement(pickV(['Which completed reading fits this clue?','Which finished sentence matches the clue?','Which answer completes the clue correctly?','Read the clue. Which line fits it best?'],index+vary),row[7],alternatives.map(r=>r[7]),row[2]),
+      statement(pickV(['Which instruction would help you solve the clue?','Which tip helps you work this out?','What should you do to solve this?','Which hint fits this clue?'],index+vary+1),row[1], alternatives.map(r=>r[1]), row[2]+' · '+row[6]),
     ];
     if (row[0]==='Creative Writing') tasks[2]={text:writingPrompts[index-19],context:'Write your own idea. Re-read it before continuing.',format:'writing'};
-    tasks.push(statement('Read the clue again. Which example practises this same skill?',row[2],alternatives.map(r=>r[2]),row[1]));
+    tasks.push(statement(pickV(['Read the clue again. Which example practises this same skill?','Which example uses the same skill?','Which clue is practising the same thing?','Find another example of this skill.'],index+vary+2),row[2],alternatives.map(r=>r[2]),row[1]));
     return tasks;
   }
-  function fieldItems(track, index, setting) {
+  const ASK=[
+    ['Which answer fits this situation?','What is the best answer here?','Read the clue. Which answer is right?','Which choice matches what you read?','Which one is correct here?','Look at the clue. What is the answer?','Think about the clue. Which answer fits?'],
+    ['Which observation or reason supports your answer?','Why is that answer right?','Which clue proves your answer?','What evidence backs up your answer?','Which fact helps you know?','How can you tell you are right?','Which reason fits best?'],
+    ['What would be the best next task for this mission?','What should you do next?','What is the best next step?','Which task would help most now?','What would a good explorer do next?','Choose the best next action.','What is a smart thing to do now?'],
+  ];
+  function fieldItems(track, index, setting, vary=0) {
     const r=track[index];
     const alternatives=track.filter(row=>row!==r && row[0]===r[0]).slice(0,2);
     return [
-      statement('Which answer fits this situation?',r[3],[r[4],r[5]],r[2],r[6]),
-      statement('Which observation or reason supports your answer?',r[6],alternatives.map(row=>row[6]),r[2]),
-      statement('What would be the best next task for this mission?',r[7],alternatives.map(row=>row[7]),setting+' · '+r[2]),
+      statement(pickV(ASK[0],vary),r[3],[r[4],r[5]],r[2],r[6]),
+      statement(pickV(ASK[1],vary+2),r[6],alternatives.map(row=>row[6]),r[2]),
+      statement(pickV(ASK[2],vary+4),r[7],alternatives.map(row=>row[7]),setting+' · '+r[2]),
     ];
   }
   const hooks={ racing:'Road gates', runner:'Trail observation stops', penalty:'Match analysis breaks', pilot:'Flight notebook stops',
@@ -251,8 +269,8 @@ Leadership|Revise a fair decision|A plan helps one group but makes access harder
     const trackIndex=peers[(peers.indexOf(index)+(variantOffsets[id] || 0))%peers.length];
     const [,topic,focus]=track[trackIndex];
     const items=domain==='Mathematics'
-      ? Array.from({length:count},(_,i)=>mathItem(index,level,i,games.indexOf(id)+1,setting))
-      : domain==='English' ? englishItems(trackIndex) : fieldItems(track,trackIndex,setting);
+      ? Array.from({length:count},(_,i)=>mathItem(index,level,i,games.indexOf(id)+1,setting,id))
+      : domain==='English' ? englishItems(trackIndex, games.indexOf(id)*3+level) : fieldItems(track,trackIndex,setting,games.indexOf(id)*5+level*3);
     // The trail uses three choice forks, followed by a writing station in creative episodes.
     const selected=id==='jungle' ? items.filter(item=>item.format!=='writing').concat(items.filter(item=>item.format==='writing')) : items.slice(0,count);
     return { id, level, domain, stage, topic, focus:domain==='Mathematics'?focus:topic,

@@ -13,8 +13,8 @@ LESSONS.ai = {
 };
 
 const STUDIO_RULES = 'Use clear, child-appropriate English and avoid personal details.' + `
-- Uko kwenye Studio ya AI: unamfundisha mtoto KUTUMIA AI kuunda vitu. Maudhui yote yawe ya umri wa watoto: bila vurugu, hofu, mapenzi wala chapa za biashara au wahusika wa filamu zenye hakimiliki.
-- Mpongeze mtoto kwa mawazo yake na umpe kidokezo kimoja cha kuboresha agizo lake.`;
+- You are in the AI Studio, teaching a child how to USE AI to create things. Keep everything suitable for children and Tanzanian family values: no violence, fear, romance or love stories, brands or copyrighted film characters.
+- Praise the child's ideas and give one tip for improving their prompt. Always answer in English.`;
 
 const PROJECTS = [
   { id: 'story', name: 'Tunga hadithi', sub: "You and Nuru write together", icon: 'book', color: '#7B61FF' },
@@ -33,7 +33,7 @@ function saveCreation(c, item) {
   AI.log(c.id, '[Studio: ' + item.type + '] ' + item.title, item.summary || '');
 }
 async function askJSON(text, maxTokens = 900) {
-  const raw = await AI.ask({ system: STUDIO_RULES + '\nJibu kwa JSON halali TU, bila maelezo mengine.', text, maxTokens });
+  const raw = await AI.ask({ system: STUDIO_RULES + '\nReply with valid JSON ONLY, no other text.', text, maxTokens });
   const m = raw.match(/[\[{][\s\S]*[\]}]/);
   if (!m) throw new Error("The AI answer could not be understood");
   return JSON.parse(m[0]);
@@ -107,8 +107,8 @@ HK.screens.proj_story = (el) => {
     const ctx = story.map(s => s.text).join('\n');
     const who = $('#who', el) ? $('#who', el).value : '';
     const prompt = round === 0
-      ? `Andika mwanzo wa hadithi kwa watoto (sentensi 4-5). Mhusika: ${who}. Mahali: ${$('#where', el).value}. Tatizo: ${$('#prob', el).value}. Rudisha {"title":"jina la hadithi","text":"...","choices":["chaguo 1 la kinachofuata","chaguo 2"],"tip":"kidokezo kimoja cha kuandika agizo bora"}`
-      : `Hadithi hadi sasa:\n${ctx}\nMtoto amechagua: ${choice}. Endeleza sentensi 4-5. ${round >= 2 ? 'Maliza hadithi kwa mwisho mzuri na funzo. choices iwe [].' : 'Toa chaguo 2 za kinachofuata.'} Rudisha {"text":"...","choices":[...]}`;
+      ? `Write the beginning of a children's story (4-5 sentences). Character: ${who}. Place: ${$('#where', el).value}. Problem: ${$('#prob', el).value}. Return {"title":"story title","text":"...","choices":["first choice for what happens next","second choice"],"tip":"one tip for writing a better prompt"}`
+      : `Story so far:\n${ctx}\nThe child chose: ${choice}. Continue with 4-5 sentences. ${round >= 2 ? 'End the story happily with a lesson; choices must be [].' : 'Give 2 choices for what happens next.'} Return {"text":"...","choices":[...]}`;
     if (b) busyBtn(b, true);
     try {
       const j = await askJSON(prompt);
@@ -186,7 +186,7 @@ HK.screens.proj_draw = (el) => {
     const d = $('#d', el).value.trim(); if (d.length < 8) return toast("Describe the picture a little more");
     const b = $('#go', el); busyBtn(b, true);
     try {
-      const raw = await AI.ask({ system: STUDIO_RULES, maxTokens: 2500, text: `Chora picha hii kama SVG rahisi ya mtindo wa katuni kwa watoto: "${d}". Tumia viewBox="0 0 300 300", maumbo (rect, circle, ellipse, path, polygon) na rangi angavu. Usitumie maandishi, picha za nje wala script. Kisha mstari mmoja baada ya SVG: TIP: kidokezo kimoja cha kuboresha maelezo.` });
+      const raw = await AI.ask({ system: STUDIO_RULES, maxTokens: 2500, text: `Draw this picture as a simple cartoon-style SVG for children: "${d}". Use viewBox="0 0 300 300", shapes (rect, circle, ellipse, path, polygon) and bright colours. No text, external images or scripts. Then one line after the SVG: TIP: one tip for improving the description.` });
       const svg = safeSVG(raw);
       if (!svg) throw new Error('nosvg');
       const tip = (raw.split(/TIP:/i)[1] || '').trim();
@@ -214,10 +214,10 @@ HK.screens.proj_video = (el) => {
     const idea = $('#idea', el).value.trim(); if (!idea) return toast("Write an idea");
     const b = $('#go', el); busyBtn(b, true);
     try {
-      const j = await askJSON(`Panga video fupi (dakika 1) ${kind.toLowerCase()} ambayo mtoto anaweza kurekodi nyumbani na mzazi: "${idea}". Rudisha {"title":"...","scenes":[{"scene":"Tukio 1: ...","action":"anachofanya","say":"maneno ya kusema"}],"tip":"kidokezo kimoja cha kurekodi vizuri"} na matukio 4.`);
-      $('#out', el).innerHTML = promptTip(`Video ${kind.toLowerCase()} kuhusu ${idea}`) + `<div class="section-title">${esc(j.title || idea)}</div>` +
-        (j.scenes || []).map((s, i) => `<div class="card"><span class="chip-tag teal">Tukio ${i + 1}</span><h3 style="margin-top:8px">${esc(s.scene)}</h3><p>${esc(s.action)}</p>${s.say ? `<p style="margin-top:6px;font-style:italic">"${esc(s.say)}"</p>` : ''}</div>`).join('') +
-        (j.tip ? `<div class="card" style="background:#FFF4D2"><b style="font-size:13px">Kidokezo</b><p>${esc(j.tip)}</p></div>` : '') +
+      const j = await askJSON(`Plan a short (1 minute) ${kind.toLowerCase()} video that a child can record at home with a parent: "${idea}". Return {"title":"...","scenes":[{"scene":"Scene 1: ...","action":"what they do","say":"words to say"}],"tip":"one tip for recording well"} with 4 scenes.`);
+      $('#out', el).innerHTML = promptTip(`A ${kind.toLowerCase()} video about ${idea}`) + `<div class="section-title">${esc(j.title || idea)}</div>` +
+        (j.scenes || []).map((s, i) => `<div class="card"><span class="chip-tag teal">Scene ${i + 1}</span><h3 style="margin-top:8px">${esc(s.scene)}</h3><p>${esc(s.action)}</p>${s.say ? `<p style="margin-top:6px;font-style:italic">"${esc(s.say)}"</p>` : ''}</div>`).join('') +
+        (j.tip ? `<div class="card" style="background:#FFF4D2"><b style="font-size:13px">Tip</b><p>${esc(j.tip)}</p></div>` : '') +
         `<button class="btn block" id="save">${icon('check', 20)} Hifadhi mpango</button>`;
       $('#save', el).onclick = () => { saveCreation(P.c, { type: 'video', title: j.title || idea, data: j, summary: idea }); Sfx.win(); toast("Plan saved. Ask your parent to record it with you!"); HK.back(); };
       busyBtn(b, false, icon('camera', 20) + ' Panga upya');
@@ -235,7 +235,7 @@ HK.screens.proj_design = (el) => {
     const idea = $('#idea', el).value.trim(); if (idea.length < 8) return toast("Describe the idea a little more");
     const b = $('#go', el); busyBtn(b, true);
     try {
-      const j = await askJSON(`Msaidie mtoto kubuni mchezo wa simu kutokana na wazo hili: "${idea}". Rudisha {"name":"jina la mchezo","goal":"lengo","controls":"jinsi ya kucheza kwa kugusa","rules":["sheria 3"],"levels":["ngazi 1","ngazi 2","ngazi 3"],"twist":"kitu kimoja cha kushangaza","learn":"mtoto atajifunza nini","question":"swali moja la kumfanya mtoto afikiri zaidi kuhusu mchezo wake"}`);
+      const j = await askJSON(`Help a child design a phone game from this idea: "${idea}". Return {"name":"game name","goal":"goal","controls":"how to play by tapping","rules":["3 rules"],"levels":["level 1","level 2","level 3"],"twist":"one surprising thing","learn":"what the child will learn","question":"one question that makes the child think more about the game"}`);
       const sec = (t, x) => `<div class="card"><b style="font-size:13px;color:var(--muted)">${t}</b><div style="margin-top:4px">${x}</div></div>`;
       $('#out', el).innerHTML = promptTip(idea) +
         `<div class="hero" style="margin:12px 0;background:linear-gradient(135deg,#FF8A3D,#F65B4F)"><div class="nm">${esc(j.name)}</div><div class="hi" style="margin-top:4px">${esc(j.goal)}</div></div>` +
@@ -262,7 +262,7 @@ HK.screens.creation = (el, p) => {
   if (m.type === 'story') html = `<div class="lesson-card" style="text-align:left">${m.data.map(t => `<p style="font-size:16px;line-height:1.6;color:var(--navy)">${esc(t)}</p>`).join('')}</div>`;
   if (m.type === 'draw') html = `<div class="lesson-card" style="padding:12px"><img alt="Generated artwork" src="data:image/svg+xml,${encodeURIComponent(safeSVG(m.data))}" style="width:100%"></div><p class="muted" style="padding:0 4px">${esc(m.summary)}</p>`;
   if (m.type === 'quiz') html = `<button class="btn block" id="play">${icon('play', 20)} Cheza</button>` + m.data.map((q, i) => `<div class="card" style="margin-top:12px"><b>${i + 1}. ${esc(q.q)}</b></div>`).join('');
-  if (m.type === 'video') html = (m.data.scenes || []).map((s, i) => `<div class="card"><span class="chip-tag teal">Tukio ${i + 1}</span><h3 style="margin-top:8px">${esc(s.scene)}</h3><p>${esc(s.action)}</p>${s.say ? `<p style="font-style:italic">"${esc(s.say)}"</p>` : ''}</div>`).join('');
+  if (m.type === 'video') html = (m.data.scenes || []).map((s, i) => `<div class="card"><span class="chip-tag teal">Scene ${i + 1}</span><h3 style="margin-top:8px">${esc(s.scene)}</h3><p>${esc(s.action)}</p>${s.say ? `<p style="font-style:italic">"${esc(s.say)}"</p>` : ''}</div>`).join('');
   if (m.type === 'design') html = `<div class="card"><h3>${esc(m.data.goal)}</h3><p>${esc(m.data.controls)}</p><p style="margin-top:8px">${(m.data.rules || []).map(r => '• ' + esc(r)).join('<br>')}</p></div>`;
   el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>${esc(m.title)}</h1></div><div class="scroll">${html}
     <div style="height:14px"></div><button class="btn block ghost" id="del">${icon('trash', 20)} Futa</button></div>`;

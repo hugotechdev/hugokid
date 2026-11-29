@@ -2,23 +2,68 @@
 
 const GK = {
   /* Pre-readers (ages 3–6) get the same episode skill as short spoken questions with picture answers. */
+  /* Questions a child gets in a game episode. Pre-readers get spoken picture questions; everyone gets questions
+     they have not seen before whenever the bank still has some. The same call within a few seconds returns the same set,
+     so the screen and the game share one list. */
+  _ageCache: {},
   forAge(episode, id, level, child) {
-    if (!Curriculum.earlyYears(child) || ['balloons', 'memory'].includes(id) || !Curriculum.games[id]) return episode;
-    /* Mix the picture questions of every skill in the game's subject, one skill after another, so no two questions in a row look alike. */
-    const domain = Curriculum.games[id];
-    const small = Curriculum.youngest(child);
-    const lists = Object.keys(CurriculumContent.pools).filter(key => key.startsWith(domain + '.'))
-      .map(key => CurriculumContent.pools[key].filter(q => q.early).sort((a, b) => small ? (a.hard ? 1 : 0) - (b.hard ? 1 : 0) : 0))
-      .filter(list => list.length);
-    if (!lists.length) return episode;
-    const mixed = [];
-    for (let round = 0; mixed.length < lists.reduce((n, list) => n + list.length, 0); round++) lists.forEach(list => { if (list[round]) mixed.push(list[round]); });
-    const n = episode.items.length, start = ((level - 1) * n) % mixed.length;
-    const items = Array.from({ length: n }, (_, k) => {
-      const q = mixed[(start + k) % mixed.length];
-      return { text: q.text, context: '', choices: q.choices.slice(), answer: q.answer, format: 'choice' };
+    if (!child || !Curriculum.games[id]) return episode;
+    const key = child.id + '|' + id + '|' + level, hit = GK._ageCache[key];
+    if (hit && Date.now() - hit.t < 20000) return hit.e;
+    const result = Curriculum.earlyYears(child) ? GK.earlyEpisode(episode, id, child) : GK.freshEpisode(episode, id, child);
+    GK._ageCache[key] = { t: Date.now(), e: result };
+    return result;
+  },
+  earlyEpisode(episode, id, child) {
+    if (['balloons', 'memory'].includes(id)) return episode;
+    const picked = Curriculum.pickEarly(child, Curriculum.games[id], episode.items.length);
+    if (!picked.length) return episode;
+    const items = episode.items.map((item, k) => {
+      const q = picked[k % picked.length];
+      return { id: item.id, text: q.text, context: '', choices: q.choices.slice(0, 3), answer: q.answer, format: 'choice' };
     });
     return { ...episode, items, early: true, topic: 'Listen and choose', objective: 'Listen to Nuru and tap the right picture' };
+  },
+  seenGame(child) {
+    try { return JSON.parse(localStorage.getItem('hk-gq-' + child.id) || '{}'); } catch { return {}; }
+  },
+  freshEpisode(episode, id, child) {
+    child = Store.child(child.id) || child;
+    if (['balloons', 'memory', 'speak'].includes(id)) return episode;
+    /* The same clue asked with different wording still counts as seen. */
+    const seen = GK.seenGame(child), sig = q => (String(q.context || '').length > 30 ? q.context + '|' + q.answer : q.text + '|' + (q.context || '')).slice(0, 200);
+    const domain = Curriculum.games[id], racing = id === 'racing';
+    const target = Math.min(3, Math.floor(((episode.difficulty || 1) - 1) / 2));
+    const fits = q => !q.early && q.choices.length >= 3 && (racing ? !q.context && q.text.length <= 70 && q.choices.every(c => String(c).length <= 10)
+      : String(q.context || '').length <= 220 && q.choices.every(c => String(c).length <= 48));
+    let spare = null;
+    const nextSpare = (used) => {
+      if (!spare) {
+        const pool = Object.keys(Curriculum.pools).filter(k => k.startsWith(domain + '.')).flatMap(k => {
+          const s = Curriculum.record(child, k)?.seen || {};
+          return Curriculum.pools[k].filter(q => fits(q) && !s[q.id] && !seen[sig(q)]);
+        });
+        spare = shuffle(pool).sort((a, b) => Math.abs(a.difficulty - target) - Math.abs(b.difficulty - target));
+      }
+      const i = spare.findIndex(q => !used.has(sig(q)));
+      return i < 0 ? null : spare.splice(i, 1)[0];
+    };
+    const used = new Set(), lessonSeen = {};
+    const items = episode.items.map(item => {
+      if (item.format === 'writing' || !seen[sig(item)]) { used.add(sig(item)); return item; }
+      const q = nextSpare(used);
+      if (!q) { used.add(sig(item)); return item; }
+      used.add(sig(q));
+      const k = q.id.split(':')[0];
+      (lessonSeen[k] = lessonSeen[k] || { seen: {} }).seen[q.id] = Date.now();
+      return { id: item.id, text: q.text, context: q.context || '', choices: [q.answer, ...q.choices.filter(c => c !== q.answer).slice(0, 2)], answer: q.answer, format: 'choice' };
+    });
+    if (Object.keys(lessonSeen).length) Curriculum.save(child, { skills: lessonSeen });
+    const now = Date.now();
+    items.forEach(q => { if (q.format !== 'writing') seen[sig(q)] = now; });
+    const keep = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 4000);
+    try { localStorage.setItem('hk-gq-' + child.id, JSON.stringify(Object.fromEntries(keep))); } catch {}
+    return { ...episode, items };
   },
   prog(child, id) {
     child.gp = child.gp || {};
@@ -201,11 +246,11 @@ const GK = {
       kit.hint = q.text || q.say || '';
       kit.body.innerHTML = `
         <div class="g-progress">${Array.from({ length: total }, (_, k) => `<i class="${marks[k] || ''}"></i>`).join('')}</div>
-        <div class="g-q"><span>${q.html || esc(q.text)}</span>${q.say ? `<button class="icon-btn say" id="say" aria-label="Repeat question">${icon('volume', 22)}</button>` : ''}</div>
+        <div class="g-q"><span class="${q.notr ? 'notr' : ''}">${q.html || esc(q.text)}</span>${q.say ? `<button class="icon-btn say" id="say" aria-label="Repeat question">${icon('volume', 22)}</button>` : ''}</div>
         ${explainAnswer ? '<p class="quiz-feedback" aria-live="polite"></p>' : ''}
         ${render ? render(q) : ''}
         ${q.write ? EpisodePlay.draftForm(q.write) : ''}
-        <div class="g-opts ${q.opts.some(o => String(o.label || '').length > 14) ? 'long' : ''} ${(q.cols || cols) > 2 ? 'tight' : ''}" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}">${o.html || esc(o.label)}</button>`).join('')}</div>`;
+        <div class="g-opts ${q.notr ? 'notr' : ''} ${q.opts.some(o => String(o.label || '').length > 14) ? 'long' : ''} ${(q.cols || cols) > 2 ? 'tight' : ''}" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}">${o.html || esc(o.label)}</button>`).join('')}</div>`;
       const sayButton = $('#say', kit.body);
       if (sayButton) {
         sayButton.onclick = () => speak(q.say);

@@ -29,9 +29,9 @@ const AI = {
 
   async readHomework(images) {
     const sys = 'You extract school homework from photos for a children\'s app. Output ONLY valid JSON, no markdown.';
-    const prompt = `Soma homework kwenye picha hizi. Rudisha JSON hii tu:
-{"title":"jina fupi la homework","subject":"Hesabu|Kiingereza|Kiswahili|Sayansi|Nyingine","questions":["swali 1 kamili kama lilivyoandikwa","swali 2", "..."]}
-Andika kila swali kama lilivyo kwenye karatasi (pamoja na namba na hesabu). Usitoe majibu.`;
+    const prompt = `Read the homework in these photos. Return only this JSON:
+{"title":"short homework title","subject":"Mathematics|English|Kiswahili|Science|Other","questions":["question 1 exactly as written","question 2", "..."]}
+Copy each question exactly as it appears on the paper (including numbers and sums). Do not give answers.`;
     const raw = await this.ask({ system: sys, text: prompt, images, maxTokens: 1500 });
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) throw new Error("The AI couldn't read the homework well, try a clearer photo");

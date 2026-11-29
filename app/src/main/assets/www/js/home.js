@@ -78,7 +78,7 @@ function homeToddler(el, c) {
         ${tile('tapGame', '{"kind":"numbers"}', 'Namba', 'Namba', 'blue', art.numbers)}
         ${tile('tapGame', '{"kind":"shapes"}', 'Maumbo', 'Maumbo', 'teal', art.shapes)}
         ${tile('games', '{}', 'Michezo', 'Michezo', 'navy wide', mascot('simba', 92))}
-        <button class="tile white wide hidden" id="hwtile" data-go="hwList" data-say="Kazi ya mwalimu"><span class="badge hidden" id="hwbadge"></span>${mascot('tembo', 90)}<div class="t-name">Tasks</div></button>
+        <button class="tile white wide hidden" id="hwtile" data-go="hwList" data-say="Tasks from your teacher"><span class="badge hidden" id="hwbadge"></span>${mascot('tembo', 90)}<div class="t-name">Tasks</div></button>
       </div></div>
       ${saladHomeCard(c)}
     </div>`;

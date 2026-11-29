@@ -224,12 +224,12 @@ HK.screens.hwQuiz = (el, p) => {
         if (q.type === 'match') return (q.pairs || []).some((_, j) => answer?.[j] == null || answer[j] === '');
         return answer == null || String(answer).trim() === '';
       }).length;
-      confirmBox(el, "Send answers?", empty ? `Maswali ${empty} hayajajibiwa.` : 'Majibu yatasahihishwa papo hapo.', "Send", async () => {
+      confirmBox(el, "Send answers?", empty ? `${empty} question${empty === 1 ? ' is' : 's are'} not answered yet.` : 'Your answers will be marked straight away.', "Send", async () => {
         try {
           hw.answers = answers;
           const r = await SchoolSync.submit(hw, { answers });
           Sfx.win(); confetti(el);
-          if (r.status === 'marked') { speak(`Umepata ${r.score} kati ya ${r.max_score}`); toast(`Alama: ${r.score}/${r.max_score}`); }
+          if (r.status === 'marked') { speak(`You got ${r.score} out of ${r.max_score}`); toast(`Score: ${r.score}/${r.max_score}`); }
           else toast("Sent. The teacher will mark it");
           HK.render();
         } catch (e) { toast(e.message); }

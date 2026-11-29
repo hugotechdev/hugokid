@@ -97,11 +97,25 @@ Object.assign(PICS, {
 const PIC_COLORS = { nyekundu: '#F65B4F', red: '#F65B4F', bluu: '#1EA7F0', blue: '#1EA7F0', njano: '#FFC20E', yellow: '#FFC20E', kijani: '#0FB394', green: '#0FB394',
   zambarau: '#7B61FF', purple: '#7B61FF', nyeusi: '#20232B', black: '#20232B', nyeupe: '#FFFFFF', white: '#FFFFFF' };
 /* namba: vitone vya kuhesabu */
+/* Drop the line breaks between tags so a picture adds no stray text to its button. */
+Object.keys(PICS).forEach(k => { PICS[k] = PICS[k].replace(/>\s+</g, '><').trim(); });
 const PIC_NUMS = { moja: 1, one: 1, mbili: 2, two: 2, tatu: 3, three: 3, nne: 4, four: 4, tano: 5, five: 5, sita: 6, six: 6, saba: 7, seven: 7, nane: 8, eight: 8, tisa: 9, nine: 9, kumi: 10, ten: 10 };
+let _ballId = 0;
+const BALL_COLORS = [['#FF7A6E', '#D8342A'], ['#5CC4FF', '#1679C9'], ['#FFD54A', '#E09A00'], ['#3FD6B0', '#0A8C70'], ['#A891FF', '#5B3FD9']];
+/* Shaded toy balls for counting: a rounded ball with a seam and a highlight, laid out like dice dots. */
 function _numDots(n) {
-  const cols = n > 6 ? 5 : n > 4 ? 3 : n > 2 ? 2 : n, rows = Math.ceil(n / cols), gap = Math.min(18, 56 / Math.max(cols, rows));
-  const x0 = 32 - (cols * gap) / 2 + gap / 2, y0 = 32 - (rows * gap) / 2 + gap / 2;
-  return Array.from({ length: n }, (_, i) => `<circle cx="${x0 + (i % cols) * gap}" cy="${y0 + Math.floor(i / cols) * gap}" r="${gap / 2 - 1.5}" fill="${['#F65B4F', '#1EA7F0', '#FFC20E', '#0FB394', '#7B61FF'][i % 5]}"/>`).join('');
+  const cols = n > 6 ? 5 : n > 4 ? 3 : n > 2 ? 2 : n, rows = Math.ceil(n / cols), gap = Math.min(n === 1 ? 40 : 29, 62 / Math.max(cols, rows));
+  const x0 = 32 - (cols * gap) / 2 + gap / 2, y0 = 32 - (rows * gap) / 2 + gap / 2, r = gap / 2 - 1;
+  const uid = 'nb' + (++_ballId);
+  const defs = '<defs>' + BALL_COLORS.map(([a, b], i) => `<radialGradient id="${uid}g${i}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('') + '</defs>';
+  return defs + Array.from({ length: n }, (_, i) => {
+    const cx = x0 + (i % cols) * gap, cy = y0 + Math.floor(i / cols) * gap, c = i % 5;
+    return `<ellipse cx="${cx}" cy="${cy + r * .92}" rx="${r * .8}" ry="${r * .2}" fill="#0D2461" opacity=".18"/>`
+      + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${uid}g${c})"/>`
+      + `<path d="M${cx - r} ${cy} Q${cx} ${cy + r * .55} ${cx + r} ${cy}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${Math.max(1.2, r * .14)}"/>`
+      + `<path d="M${cx} ${cy - r} Q${cx - r * .5} ${cy} ${cx} ${cy + r}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${Math.max(1, r * .1)}"/>`
+      + `<circle cx="${cx - r * .38}" cy="${cy - r * .4}" r="${r * .2}" fill="#fff" opacity=".85"/>`;
+  }).join('');
 }
 
 const PIC_ALIAS = {
@@ -113,7 +127,24 @@ const PIC_ALIAS = {
   bread: 'mkate', head: 'kichwa', hand: 'mkono', leg: 'mguu', eye: 'jicho', nose: 'pua', mouth: 'mdomo',
   mother: 'mama', father: 'baba', brother: 'kaka', sister: 'dada', grandmother: 'bibi', grandfather: 'babu',
   elephant: 'tembo', lion: 'simba', giraffe: 'twiga', cat: 'paka', dog: 'mbwa', fish: 'samaki', bird: 'ndege', chicken: 'kuku',
+  hen: 'kuku', turtle: 'sea-turtle', frog: 'tree-frog', eagle: 'fish-eagle', monkey: 'baboon', sweet: 'pipi', sweets: 'pipi',
 };
+/* Counting pictures: "Three mangoes" draws three mangoes, laid out like the counting balls. */
+const PIC_PLURAL = { mangoes: 'mango', tomatoes: 'tomato', sweets: 'pipi', fish: 'fish' };
+function _countPic(k) {
+  const m = /^(one|two|three|four|five|six|seven|eight|nine|ten) ([a-z]+)$/.exec(k);
+  if (!m) return '';
+  const n = PIC_NUMS[m[1]], noun = PIC_PLURAL[m[2]] || (n > 1 ? m[2].replace(/s$/, '') : m[2]);
+  const key = PIC_ALIAS[noun] || noun, art = PICS[key];
+  if (!art) return '';
+  const cols = n > 6 ? 5 : n > 4 ? 3 : n > 2 ? 2 : n, rows = Math.ceil(n / cols), cell = Math.min(n === 1 ? 52 : 30, 62 / Math.max(cols, rows));
+  const x0 = 32 - (cols * cell) / 2, y0 = 32 - (rows * cell) / 2, sc = cell / 64;
+  const lastRow = n - (rows - 1) * cols, shift = (cols - lastRow) * cell / 2;
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / cols), x = x0 + (i % cols) * cell + (row === rows - 1 ? shift : 0);
+    return `<g transform="translate(${x.toFixed(2)} ${(y0 + row * cell).toFixed(2)}) scale(${sc.toFixed(4)})">${art}</g>`;
+  }).join('');
+}
 
 function pic(word, size = 56) {
   if (!word) return '';
@@ -121,6 +152,8 @@ function pic(word, size = 56) {
   k = PIC_ALIAS[k] || k;
   if (PIC_COLORS[k]) return `<span class="pic" style="--pic:${size}px"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="${PIC_COLORS[k]}" stroke="#D5DCE8" stroke-width="2"/>${_shine(24, 24, 5, 7)}</svg></span>`;
   if (PIC_NUMS[k]) return `<span class="pic" style="--pic:${size}px"><svg viewBox="0 0 64 64">${_numDots(PIC_NUMS[k])}</svg></span>`;
+  const counted = _countPic(k);
+  if (counted) return `<span class="pic" style="--pic:${size}px"><svg viewBox="0 0 64 64">${counted}</svg></span>`;
   if (['mama','baba','kaka','dada','bibi','babu','gari'].includes(k)) return `<img width="${size}" height="${size}" style="object-fit:cover;border-radius:20%" src="img/life/${k}.webp" alt="">`;
   if (PICS[k]) return `<span class="pic" style="--pic:${size}px"><svg viewBox="0 0 64 64">${PICS[k]}</svg></span>`;
   const id = typeof ANIMAL_NAMES !== 'undefined' && ANIMAL_KEYS.get(k);

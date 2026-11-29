@@ -19,7 +19,7 @@ HK.screens.schoolHome = (el) => {
   const u = Net.user();
   if (!u) return HK.boot();
   const admin = isAdmin();
-  const body = dash(el, u.school ? u.school.name : 'Shule', (admin ? (u.school && u.school.type === 'tutor' ? 'Mwalimu binafsi' : 'Mkuu wa shule') : 'Mwalimu') + ' · ' + u.name, loading, false,
+  const body = dash(el, u.school ? u.school.name : 'School', (admin ? (u.school && u.school.type === 'tutor' ? 'Private tutor' : 'Head teacher') : 'Teacher') + ' · ' + u.name, loading, false,
     `${admin ? '<button class="chip" id="customer-notices">Notifications</button>' : ''}<button class="icon-btn" id="out" title="Toka">${icon('logout', 20)}</button>`);
   bindCustomerNotices(el);
   $('#out', el).onclick = () => confirmBox(el, "Sign out of the account?", '', "Exit", () => { Net.logout(); HK.go('welcome', {}, { reset: true }); });
@@ -164,7 +164,7 @@ HK.screens.tClass = (el, p) => {
         html = `<button class="btn block blue" id="new">${icon('plus', 20)} Tengeneza homework</button><div style="height:14px"></div>` + (list.length ? list.map(h => `<button class="item" data-hw="${h.id}">
           <div class="i-ic" style="background:${{ quiz: 'var(--coral)', open: '#7B61FF', paper: 'var(--sun)' }[h.kind]}">${icon(h.kind === 'quiz' ? 'check' : h.kind === 'open' ? 'edit' : 'file', 22)}</div>
           <div class="grow"><div class="i-title">${esc(h.title)}</div><div class="i-sub">${esc(h.subject || '')} · ${fmtDate(h.created)}${h.due ? ' · hadi ' + esc(h.due) : ''}</div></div>
-          <span class="chip-tag ${h.to_review ? 'coral' : 'teal'}">${h.submitted}/${h.students}${h.to_review ? ' · ' + h.to_review + ' za kusahihisha' : ''}</span></button>`).join('') : '<div class="empty">Bado hakuna homework.</div>');
+          <span class="chip-tag ${h.to_review ? 'coral' : 'teal'}">${h.submitted}/${h.students}${h.to_review ? ' · ' + h.to_review + ' to mark' : ''}</span></button>`).join('') : '<div class="empty">No homework yet.</div>');
       }
       if (tab === 'st') {
         const list = await Net.get(`/api/classes/${c.id}/students`);
@@ -222,7 +222,7 @@ function printCodes(c, list) {
   const w = window.open('', '_blank');
   const html = `<html><head><title>Misimbo ${esc(c.name)}</title><style>body{font-family:Arial;padding:20px}.k{display:inline-block;width:46%;border:2px dashed #999;border-radius:12px;padding:14px;margin:6px;vertical-align:top}b{font-size:22px;letter-spacing:2px}</style></head><body>
     <h2>${esc((Net.user().school || {}).name || '')} · ${esc(c.name)}</h2>
-    ${list.map(s => `<div class="k">Mzazi wa <strong>${esc(s.name)}</strong><br>Pakua HUGO KID, fungua Mipangilio, kisha "Unganisha na shule" na uweke msimbo:<br><b>${esc(s.link_code || '')}</b></div>`).join('')}
+    ${list.map(s => `<div class="k">Parent of <strong>${esc(s.name)}</strong><br>Download HUGO KID, open Settings, choose "Link to school" and enter the code:<br><b>${esc(s.link_code || '')}</b></div>`).join('')}
     <script>window.print()<\/script></body></html>`;
   if (w) { w.document.write(html); w.document.close(); } else toast("Allow pop-up windows to print");
 }
@@ -451,7 +451,7 @@ HK.screens.inbox = (el) => {
   const body = dash(el, 'Ujumbe', '', loading);
   Net.get('/api/inbox').then(list => {
     body.innerHTML = list.length ? list.map(t => `<button class="item" data-c="${t.child_id}"><div class="i-ic" style="background:#7B61FF">${icon('send', 22)}</div>
-      <div class="grow"><div class="i-title">Kuhusu ${esc(t.child)}</div><div class="i-sub">${fmtDate(t.last)}</div></div>${t.unread ? `<span class="chip-tag coral">${t.unread} mpya</span>` : ''}</button>`).join('')
+      <div class="grow"><div class="i-title">About ${esc(t.child)}</div><div class="i-sub">${fmtDate(t.last)}</div></div>${t.unread ? `<span class="chip-tag coral">${t.unread} new</span>` : ''}</button>`).join('')
       : '<div class="empty">Hakuna ujumbe bado. Kuanza mazungumzo na mzazi: fungua darasa, kichupo cha Wanafunzi, kisha "Ujumbe".</div>';
     $$('[data-c]', body).forEach(b => b.onclick = () => HK.go('thread', { childId: +b.dataset.c }));
   }).catch(e => { body.innerHTML = errBox(e); });

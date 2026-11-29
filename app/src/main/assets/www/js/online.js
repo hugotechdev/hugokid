@@ -30,7 +30,7 @@ async function renderParentSchool(body) {
           <div><b>${s.sent}</b>Zilizotumwa</div><div><b>${s.marked}</b>Zimesahihishwa</div><div><b>${s.pending}</b>Hazijafanywa</div><div><b>${s.attendance == null ? '-' : s.attendance + '%'}</b>Mahudhurio</div></div>
         ${s.subjects.length ? `<div style="margin-top:10px">${s.subjects.map(x => `<div class="row" style="justify-content:space-between;margin:6px 0;font-weight:600"><span>${esc(x.name)}</span><span>${x.pct}%</span></div><div class="lvl-bar" style="background:#E8EEF7"><i style="width:${x.pct}%;background:${x.pct >= 75 ? 'var(--teal)' : x.pct >= 50 ? 'var(--sun)' : 'var(--coral)'};box-shadow:none"></i></div>`).join('')}</div>` : ''}
         ${s.upcoming.length ? `<p style="margin-top:12px"><b>Deadline zinazokuja:</b><br>${s.upcoming.map(u => `${esc(u.title)} (${esc(u.subject || '')}) · ${esc(u.due)}`).join('<br>')}</p>` : ''}
-        ${s.overdue ? `<p style="color:var(--coral);font-weight:600;margin-top:6px">Homework ${s.overdue} zimepita muda</p>` : ''}
+        ${s.overdue ? `<p style="color:var(--coral);font-weight:600;margin-top:6px">${s.overdue} homework overdue</p>` : ''}
         <div class="ai-card card" style="margin:12px 0 0"><div class="row"><span>${mascot('nuru', 36)}</span><b class="grow">Nuru's report</b><button class="btn small ghost" data-ai="${c.id}">${icon('repeat', 14)} Andaa</button></div>
           <p id="air-${c.id}" style="margin-top:6px">${r.ai ? esc(r.ai.text) : "Tap \"Prepare\" to get a progress summary and a practice suggestion."}</p></div>
         <button class="btn small ghost" data-res="${c.id}" style="margin-top:10px">${icon('file', 16)} Homework na alama</button>
@@ -61,7 +61,7 @@ async function renderParentSchool(body) {
       const local = { mode: MODES[kidMode(c)].name, reading: avg((c.skillLog || {}).read), math: avg((c.skillLog || {}).math), learned: Object.fromEntries(Object.entries(c.learned || {}).map(([k, v]) => [k, v.length])) };
       try { const r = await Net.post(`/api/children/${c.serverId}/report/ai`, {}); out.textContent = r.text; }
       catch (e) {
-        if (AI.ready()) { try { out.textContent = await AI.ask({ system: 'Write to the parent in clear, simple English.', text: `Andika ripoti fupi (sentensi 3) ya ${c.name}: anapofanya vizuri, anapokwama, na pendekezo moja. Takwimu: ${JSON.stringify(local)}`, maxTokens: 300 }); } catch (x) { out.textContent = x.message; } }
+        if (AI.ready()) { try { out.textContent = await AI.ask({ system: 'Write to the parent in clear, simple English.', text: `Write a short report (3 sentences) about ${c.name}: where they do well, where they get stuck, and one suggestion. Data: ${JSON.stringify(local)}`, maxTokens: 300 }); } catch (x) { out.textContent = x.message; } }
         else out.textContent = e.message;
       }
     });

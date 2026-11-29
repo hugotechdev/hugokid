@@ -85,6 +85,52 @@ const Curriculum = (() => {
     const years = child?.birth ? ageYears(child.birth) : Number(child?.age);
     return Number.isFinite(years) ? years <= 4 : kidMode(child) === 'toddler';
   }
+  /* Reorder so two questions of the same kind (same `frame`) or with the same answer never come one after another. */
+  function spread(list) {
+    const rest = list.slice(), out = [];
+    while (rest.length) {
+      const prev = out[out.length - 1];
+      const i = rest.findIndex(q => !prev || ((!q.frame || q.frame !== prev.frame) && q.answer !== prev.answer));
+      out.push(rest.splice(i < 0 ? 0 : i, 1)[0]);
+    }
+    return out;
+  }
+  /* Picture questions for a game: unseen ones first, mixed across the subject's skills, then the ones seen longest ago. */
+  function pickEarly(child, domain, count) {
+    child = Store.child(child.id) || child;
+    const small = youngest(child);
+    const lists = Object.keys(pools).filter(id => id.startsWith(domain + '.')).map(id => {
+      const seen = record(child, id)?.seen || {};
+      const early = pools[id].filter(q => q.early);
+      const fresh = shuffle(early.filter(q => !seen[q.id]));
+      const ordered = small ? [...fresh.filter(q => !q.hard), ...fresh.filter(q => q.hard)] : fresh;
+      return [...ordered, ...early.filter(q => seen[q.id]).sort((a, b) => seen[a.id] - seen[b.id])];
+    }).filter(list => list.length);
+    if (!lists.length) return [];
+    /* The youngest get the easy questions first (seen or not); harder ones only when no easy one is left. */
+    const out = [], used = new Set();
+    const fill = ok => {
+      for (let start = Math.floor(Math.random() * lists.length), guard = 0; out.length < count && guard < lists.length * (count + 2); guard++) {
+        const list = lists[(start + guard) % lists.length], prev = out[out.length - 1];
+        const free = list.filter(x => !used.has(x.id) && ok(x));
+        const q = free.find(x => !prev || (x.frame !== prev.frame && x.answer !== prev.answer)) || (guard >= lists.length * count ? free[0] : null);
+        if (q) { out.push(q); used.add(q.id); }
+      }
+    };
+    const seenAt = {};
+    Object.keys(pools).filter(id => id.startsWith(domain + '.')).forEach(id => Object.assign(seenAt, record(child, id)?.seen || {}));
+    const fresh = x => !seenAt[x.id];
+    if (small) fill(x => fresh(x) && !x.hard);
+    fill(fresh);
+    if (small) fill(x => !x.hard);
+    fill(() => true);
+    if (out.length) {
+      const now = Date.now(), update = {};
+      out.forEach((q, i) => { const id = q.id.split(':')[0]; (update[id] = update[id] || { seen: {} }).seen[q.id] = now + i; });
+      save(child, { skills: update });
+    }
+    return out;
+  }
   function choose(child,skill,count,step = 0) {
     const saved = record(child,skill.id);
     const recent = new Set(Object.keys(saved?.seen || {}));
@@ -99,7 +145,7 @@ const Curriculum = (() => {
       const freshAll = early.filter(q=>!recent.has(q.id));
       const fresh = [...shuffle(freshAll.filter(q=>!small || !q.hard)), ...shuffle(freshAll.filter(q=>small && q.hard))];
       const reuse = early.filter(q=>recent.has(q.id)).sort((a,b)=>(saved.seen[a.id]||0)-(saved.seen[b.id]||0));
-      selected = [...fresh, ...reuse].slice(0,count);
+      selected = spread([...fresh, ...reuse].slice(0,count));
     } else {
       const order = shuffle(pool.filter(q=>!recent.has(q.id) && !q.early));
       order.sort((a,b)=>Math.abs(a.difficulty-target)-Math.abs(b.difficulty-target));
@@ -140,7 +186,7 @@ const Curriculum = (() => {
     }).join('');
   }
   window.addEventListener('online',syncActive);
-  return {skills,pools,games,available,mastered,episode,nextRoute,choose,finish,list,summary,sync,syncActive,legacy,save,state,earlyYears,youngest};
+  return {skills,pools,games,available,mastered,episode,nextRoute,choose,pickEarly,finish,list,summary,sync,syncActive,legacy,save,state,earlyYears,youngest,record};
 })();
 
 HK.screens.curriculum = el => {
@@ -203,8 +249,8 @@ HK.screens.skillPractice = (el,p) => {
     const choices=shuffle(q.choices.slice());
     const pictures=q.early && choices.every(choice=>hasPic(choice));
     layout(`<p class="chip-tag">Question ${index+1} of ${questions.length}</p>${q.context?'<p class="curriculum-context">'+esc(q.context)+'</p>':''}
-      <h2 class="${q.early?'early-q':''}">${esc(q.text)}</h2><button id="question-listen" class="btn small ghost">${icon('volume',18)} Listen</button>
-      <div class="skill-choices ${pictures?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}" aria-label="${esc(choice)}">${pictures?pic(choice,84)+'<span>'+esc(choice)+'</span>':esc(choice)}</button>`).join('')}</div>
+      <h2 class="notr ${q.early?'early-q':''}">${esc(q.text)}</h2><button id="question-listen" class="btn small ghost">${icon('volume',18)} Listen</button>
+      <div class="skill-choices notr ${pictures?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}" aria-label="${esc(choice)}">${pictures?pic(choice,84)+'<span>'+esc(choice)+'</span>':esc(choice)}</button>`).join('')}</div>
       <button class="btn small ghost" id="practice-hint">Show a hint</button><p id="practice-feedback" aria-live="polite"></p>`);
     $('#question-listen',el).onclick=()=>speak([q.context,q.text,...choices].filter(Boolean).join(' '),'en-TZ');
     if (q.early) setTimeout(()=>{ if (el.isConnected) speak(q.text,'en-TZ'); },350);

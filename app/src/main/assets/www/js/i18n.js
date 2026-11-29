@@ -49,6 +49,12 @@ function _translate(s, depth) {
       p.order.forEach((n, i) => { vals[n] = _translate(m[i + 1], depth + 1); });
       return lead + p.en.replace(/\{(\d+)\}/g, (_, n) => vals[n] ?? '') + trail;
     }
+    /* Labels joined with a middle dot or a dash, e.g. "Explorer · Age 7 · Darasa la 2". */
+    for (const sep of [' · ', ' – ', ' | ']) {
+      if (!core.includes(sep)) continue;
+      const bits = core.split(sep), tr = bits.map(x => _translate(x, depth + 1));
+      if (tr.some((x, i) => x !== bits[i])) return lead + tr.join(sep) + trail;
+    }
     /* sentensi kadhaa zilizounganishwa */
     const parts = core.split(/(?<=[.!?:])\s+/);
     if (parts.length > 1) {

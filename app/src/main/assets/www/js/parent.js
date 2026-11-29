@@ -352,7 +352,7 @@ HK.screens.parentHome = (el, p) => {
       </button>`;
     };
     list.innerHTML =
-      (waiting.length ? `<div class="section-title">Zinasubiri ukaguzi wako (${waiting.length})</div>` + waiting.map(item).join('') : '') +
+      (waiting.length ? `<div class="section-title">Waiting for your review (${waiting.length})</div>` + waiting.map(item).join('') : '') +
       (rest.length ? `<div class="section-title">All</div>` + rest.map(item).join('') : '');
     $$('.item', list).forEach(b => b.onclick = () => HK.go('hwReview', { id: b.dataset.id }));
   }
