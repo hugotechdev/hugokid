@@ -70,15 +70,41 @@ const Curriculum = (() => {
     if (state(child).episodes?.[id+':'+level]) return {name,params:{...params,level}};
     return {name:'skillPractice',params:{id:skill.id,game:id,level}};
   }
+  /* Ages 3–6 (Baby Class to Pre-Unit, toddler and beginner modes) are pre-readers. */
+  function earlyYears(child) {
+    if (!child) return false;
+    const grade = GRADES.indexOf(child.grade);
+    if (grade >= 0 && grade <= 3) return true;              // not yet at school, Baby Class, Middle Class, Pre-Unit
+    if (grade >= 4) return kidMode(child) === 'toddler';     // Standard 1+ reads short text unless placed lower
+    return ['toddler','beginner'].includes(kidMode(child));
+  }
+  /* Baby and Middle Class (about ages 3–4) start with numbers up to three and the simplest picture questions. */
+  function youngest(child) {
+    const grade = GRADES.indexOf(child?.grade);
+    if (grade >= 0) return grade <= 2;
+    const years = child?.birth ? ageYears(child.birth) : Number(child?.age);
+    return Number.isFinite(years) ? years <= 4 : kidMode(child) === 'toddler';
+  }
   function choose(child,skill,count,step = 0) {
     const saved = record(child,skill.id);
     const recent = new Set(Object.keys(saved?.seen || {}));
     const level = Math.max(0,MODE_ORDER.indexOf(kidMode(child)));
     const target = Math.min(3,Math.floor((level + step + (saved?.practised ? 1 : 0))/3));
     const pool = pools[skill.id];
-    const order = shuffle(pool.filter(q=>!recent.has(q.id)));
-    order.sort((a,b)=>Math.abs(a.difficulty-target)-Math.abs(b.difficulty-target));
-    const selected = order.slice(0,count);
+    let selected;
+    if (earlyYears(child) && pool.some(q=>q.early)) {
+      /* Children who are not reading yet only get spoken, picture-answer questions; oldest-seen ones come back first. */
+      const small = youngest(child);
+      const early = pool.filter(q=>q.early).sort((a,b)=>small ? (a.hard?1:0)-(b.hard?1:0) : 0);
+      const freshAll = early.filter(q=>!recent.has(q.id));
+      const fresh = [...shuffle(freshAll.filter(q=>!small || !q.hard)), ...shuffle(freshAll.filter(q=>small && q.hard))];
+      const reuse = early.filter(q=>recent.has(q.id)).sort((a,b)=>(saved.seen[a.id]||0)-(saved.seen[b.id]||0));
+      selected = [...fresh, ...reuse].slice(0,count);
+    } else {
+      const order = shuffle(pool.filter(q=>!recent.has(q.id) && !q.early));
+      order.sort((a,b)=>Math.abs(a.difficulty-target)-Math.abs(b.difficulty-target));
+      selected = order.slice(0,count);
+    }
     if (selected.length) {
       const now=Math.max(Date.now(),...Object.values(saved?.seen || {}).map(time=>time+1));
       save(child,{skills:{[skill.id]:{seen:Object.fromEntries(selected.map((q,index)=>[q.id,now+index]))}}});
@@ -114,7 +140,7 @@ const Curriculum = (() => {
     }).join('');
   }
   window.addEventListener('online',syncActive);
-  return {skills,pools,games,available,mastered,episode,nextRoute,choose,finish,list,summary,sync,syncActive,legacy,save,state};
+  return {skills,pools,games,available,mastered,episode,nextRoute,choose,finish,list,summary,sync,syncActive,legacy,save,state,earlyYears,youngest};
 })();
 
 HK.screens.curriculum = el => {
@@ -175,11 +201,13 @@ HK.screens.skillPractice = (el,p) => {
       return;
     }
     const choices=shuffle(q.choices.slice());
+    const pictures=q.early && choices.every(choice=>hasPic(choice));
     layout(`<p class="chip-tag">Question ${index+1} of ${questions.length}</p>${q.context?'<p class="curriculum-context">'+esc(q.context)+'</p>':''}
-      <h2>${esc(q.text)}</h2><button id="question-listen" class="btn small ghost">${icon('volume',18)} Listen</button>
-      <div class="skill-choices">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}">${esc(choice)}</button>`).join('')}</div>
+      <h2 class="${q.early?'early-q':''}">${esc(q.text)}</h2><button id="question-listen" class="btn small ghost">${icon('volume',18)} Listen</button>
+      <div class="skill-choices ${pictures?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}" aria-label="${esc(choice)}">${pictures?pic(choice,84)+'<span>'+esc(choice)+'</span>':esc(choice)}</button>`).join('')}</div>
       <button class="btn small ghost" id="practice-hint">Show a hint</button><p id="practice-feedback" aria-live="polite"></p>`);
     $('#question-listen',el).onclick=()=>speak([q.context,q.text,...choices].filter(Boolean).join(' '),'en-TZ');
+    if (q.early) setTimeout(()=>{ if (el.isConnected) speak(q.text,'en-TZ'); },350);
     $('#practice-hint',el).onclick=()=>{
       assisted=true;
       $('#practice-feedback',el).textContent=skill.guide;
@@ -188,18 +216,26 @@ HK.screens.skillPractice = (el,p) => {
       if (button.disabled) return;
       if (choices[+button.dataset.choice]!==q.answer) {
         touched=true;
-        button.disabled=true;
+        button.disabled=true; Sfx.bad(); FX.shake(button);
+        if (q.early) speak('Try again','en-TZ');
         $('#practice-feedback',el).textContent='Try again. '+skill.guide;
         return;
       }
       if (!touched && !assisted) correct.push(q.id);
       index++; touched=false; assisted=false;
+      if (q.early) { button.classList.add('right'); Sfx.good(); FX.burstFrom(button,{n:18}); speak('Well done!','en-TZ'); setTimeout(()=>{ if (el.isConnected) draw(); },900); return; }
       draw();
     });
   }
   function intro() {
     const title=forGame?'Episode '+p.level+' · '+EpisodeContent.game(p.game,p.level).topic:skill.title;
     const guide = target && !forGame ? '<p>Master this skill before continuing to '+esc(target.skill.title)+'.</p>' : '';
+    if (Curriculum.earlyYears(child)) {
+      layout(`<div class="early-intro">${mascot('nuru',96)}<h2>Listen, then tap the right picture</h2><p>Nuru reads each question out loud.</p></div><button class="btn block" id="practice-start">${icon('play',20)} Start</button>`,title);
+      $('#practice-start',el).onclick=start;
+      speak('Listen, then tap the right picture.','en-TZ');
+      return;
+    }
     layout(guide+'<p>'+esc(skill.guide)+'</p><p class="curriculum-context"><b>Worked example</b><br>'+esc(skill.example)+'</p><button class="btn small ghost" id="example-listen">'+icon('volume',18)+' Listen to example</button><p>'+size+' questions · '+Math.ceil(size*.8)+' correct without hints to pass.</p><button class="btn block" id="practice-start">Start practice</button>',title);
     $('#practice-start',el).onclick=start;
     $('#example-listen',el).onclick=()=>speak(skill.guide+' '+skill.example,'en-TZ');

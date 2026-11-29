@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { pipeline } = require('node:stream/promises');
+const zlib = require('zlib');
 const { q } = require('./db');
 const A = require('./auth');
 const hub = require('./hub');
@@ -59,6 +60,25 @@ function readBody(req, limit) {
     req.on('aborted', () => reject(new router.HttpError(400, 'The request was interrupted.')));
     req.on('error', reject);
   });
+}
+
+/* Text assets are compressed once per file version and kept in memory (about 300 KB for the whole app). */
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.ttf']);
+const packedCache = new Map();
+async function compressed(file, st, ext, accept = '') {
+  if (!COMPRESSIBLE.has(ext) || st.size < 1024) return null;
+  const encoding = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : '';
+  if (!encoding) return null;
+  const key = file + '|' + encoding;
+  const hit = packedCache.get(key);
+  if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return hit;
+  const raw = await fs.promises.readFile(file);
+  const body = encoding === 'br'
+    ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+    : zlib.gzipSync(raw, { level: 9 });
+  const entry = { encoding, body, mtime: st.mtimeMs, size: st.size };
+  packedCache.set(key, entry);
+  return entry;
 }
 
 async function sendFile(req, res, file, mime) {
@@ -152,11 +172,20 @@ const server = http.createServer(async (req, res) => {
       throw error;
     });
     if (!st?.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    const ext = path.extname(file);
     const etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
-    const code = ['.html', '.js', '.css', '.webmanifest', '.json'].includes(path.extname(file));
-    const head = { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', etag, 'cache-control': code ? 'no-cache' : 'public, max-age=86400' };
+    const code = ['.html', '.js', '.css', '.webmanifest', '.json'].includes(ext);
+    /* Files requested with ?v= change name on every release, so the browser may keep them for a year. */
+    const versioned = url.searchParams.has('v') && ext !== '.html';
+    const cache = versioned ? 'public, max-age=31536000, immutable' : code ? 'no-cache' : 'public, max-age=604800';
+    const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag, 'cache-control': cache, vary: 'accept-encoding' };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
-    res.writeHead(200, head);
+    const packed = await compressed(file, st, ext, req.headers['accept-encoding']);
+    if (packed) {
+      res.writeHead(200, { ...head, 'content-encoding': packed.encoding, 'content-length': packed.body.length });
+      return res.end(req.method === 'HEAD' ? undefined : packed.body);
+    }
+    res.writeHead(200, { ...head, 'content-length': st.size });
     if (req.method === 'HEAD') return res.end();
     await pipeline(fs.createReadStream(file), res);
   } catch (e) {

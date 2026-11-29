@@ -98,7 +98,9 @@ const GT = {
 
   show(root, id, group, onClose) {
     const T = TUT[id]; if (!T) { onClose && onClose(); return; }
-    const steps = T.steps(group || 0);
+    const early = typeof Curriculum !== 'undefined' && Curriculum.earlyYears(Store.active());
+    /* Pre-readers see one picture step that is read aloud, then a big Play button. */
+    const steps = early ? T.steps(group || 0).slice(0, 1) : T.steps(group || 0);
     const gm = (typeof GAMES !== 'undefined' && GAMES.find(g => g.id === id)) || { color: 'var(--blue)', icon: 'pencil' };
     let i = 0;
     const ov = document.createElement('div');
@@ -120,18 +122,18 @@ const GT = {
           <div class="tut-ic">${icon(s.ic || gm.icon, 64, 2)}</div>
           ${s.g !== 'none' ? `<div class="tut-hand g-${s.g}">${icon('hand', 54, 2)}</div>` : ''}
         </div>
-        <div class="tut-step">Step ${i + 1} of ${steps.length}</div>
-        <p style="font-size:18px;color:var(--navy)">${esc(s.t)}</p>
+        ${early ? '' : `<div class="tut-step">Step ${i + 1} of ${steps.length}</div>`}
+        <p style="font-size:${early ? 20 : 18}px;color:var(--navy)">${esc(s.t)}</p>
         <div class="btn-row" style="margin-bottom:12px">
           <button class="btn ghost small" id="t-say">${icon('volume', 18)} Listen</button>
-          <button class="btn ghost small" id="t-ai">${icon('help', 18)} Ask Nuru</button>
+          ${early ? '' : `<button class="btn ghost small" id="t-ai">${icon('help', 18)} Ask Nuru</button>`}
         </div>
-        <button class="btn block ${i === steps.length - 1 ? 'coral' : ''}" id="t-next">${i === steps.length - 1 ? 'Start playing' : 'Continue'} ${icon('chevR', 20)}</button>
+        <button class="btn block ${i === steps.length - 1 ? 'coral' : ''}" id="t-next" ${early ? 'style="min-height:64px;font-size:22px"' : ''}>${early ? icon('play', 26) + ' Play' : (i === steps.length - 1 ? 'Start playing' : 'Continue') + ' ' + icon('chevR', 20)}</button>
         ${i < steps.length - 1 ? '<button class="btn block ghost small" id="t-skip" style="margin-top:10px">Skip tutorial</button>' : ''}
       </div>`;
       speak(s.t);
       $('#t-say', ov).onclick = () => speak(s.t);
-      $('#t-ai', ov).onclick = () => GT.askHugo(root, id, '');
+      const ai = $('#t-ai', ov); if (ai) ai.onclick = () => GT.askHugo(root, id, '');
       $('#t-next', ov).onclick = () => { Sfx.tap(); if (i < steps.length - 1) { i++; draw(); } else close(); };
       const sk = $('#t-skip', ov); if (sk) sk.onclick = close;
     };

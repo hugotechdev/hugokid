@@ -16,7 +16,7 @@ test('six domains have stable question IDs, valid answer choices and linked skil
   assert.equal(Object.keys(content.skills).length,24);
   const ids = new Set();
   for (const [domain,,skills] of content.domains) {
-    const total = skills.reduce((n,[skill]) => n + content.pools[domain+'.'+skill].length,0);
+    const total = skills.reduce((n,[skill]) => n + content.pools[domain+'.'+skill].filter(q=>!q.early).length,0);
     assert.ok(total>=200 && total<=500,`${domain}: ${total}`);
     skills.forEach(([key],previous)=>{
       const id = domain+'.'+key;
@@ -33,7 +33,14 @@ test('six domains have stable question IDs, valid answer choices and linked skil
       }
     });
   }
-  assert.equal(ids.size,1460);
+  const early = [...ids].filter(id=>content.pools[id.split(':')[0]].find(q=>q.id===id).early);
+  assert.equal(ids.size-early.length,1460);
+  /* Every skill has at least five spoken picture questions for pre-readers, added after the original ids. */
+  for (const [id,pool] of Object.entries(content.pools)) {
+    const firstEarly = pool.findIndex(q=>q.early);
+    assert.ok(pool.filter(q=>q.early).length>=5,id);
+    assert.ok(pool.slice(firstEarly).every(q=>q.early),id);
+  }
 });
 
 test('rejects repeat evidence and retains recent question history when merging devices', () => {

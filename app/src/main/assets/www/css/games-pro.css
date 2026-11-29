@@ -224,3 +224,18 @@
 .scene-village .g-body > * { flex-shrink: 0; }
 .village-board { width: min(calc(100% - 24px), calc((100dvh - 440px) * 6 / 7)); min-width: 240px; margin-inline: auto; box-sizing: border-box; }
 .scene-kitchen .g-body > *, .shape-board, .shape-tray, .robo-board, .robo-arrows, .robo-cmds, .till, .money-row, .market-basket { flex-shrink: 0; }
+
+/* Early-years practice: big spoken question, picture answers */
+.curriculum h2.early-q { font-size: 26px; line-height: 1.25; }
+.skill-choices.pic-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.skill-choices.pic-choices .btn { height: auto; min-height: 132px; flex-direction: column; gap: 6px; padding: 10px 4px; border-radius: 20px;
+  background: linear-gradient(180deg, #fff, #f4f7fb); box-shadow: 0 6px 0 #d4dde8; border: 0; font: 800 15px var(--font-head); }
+.skill-choices.pic-choices .btn img, .skill-choices.pic-choices .btn .pic { width: 84px; height: 84px; }
+.skill-choices.pic-choices .btn:disabled { opacity: .45; }
+.skill-choices .btn.right { background: linear-gradient(180deg, #19c39f, #0b8f75) !important; color: #fff; box-shadow: 0 6px 0 #06604e !important; }
+.early-intro { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 8px 0 14px; } .early-intro h2 { font-size: 24px; }
+.early-stop .modal h2.early-q { font-size: 26px; line-height: 1.25; text-align: center; margin: 4px 0 10px; }
+.early-stop [data-episode-listen] { margin: 0 auto 12px; display: flex; }
+.g-opts.tight .g-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; }
+.g-opts.tight .g-opt img, .g-opts.tight .g-opt .pic { width: 72px !important; height: 72px !important; border-radius: 14px; object-fit: cover; }
+.g-opts.tight .g-opt .pic-label { display: flex; flex-direction: column; align-items: center; gap: 4px; }

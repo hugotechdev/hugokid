@@ -212,7 +212,7 @@ HK.screens.parentHome = (el, p) => {
 
   el.innerHTML = `
     <div class="topbar">
-      <img src="img/mark.png" style="width:34px;height:34px;object-fit:contain">
+      <img src="img/mark.webp" style="width:34px;height:34px;object-fit:contain">
       <div class="grow" style="min-width:0"><h1 style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Parent</h1></div>
       <button class="chip" id="customer-notices">Notifications</button><button class="btn small" id="tochild">${icon('home', 18)} Switch to child mode</button>
     </div>

@@ -1,6 +1,19 @@
 /* Shared game state, progress and rewards. */
 
 const GK = {
+  /* Pre-readers (ages 3–6) get the same episode skill as short spoken questions with picture answers. */
+  forAge(episode, id, level, child) {
+    if (!Curriculum.earlyYears(child) || ['balloons', 'memory'].includes(id) || !Curriculum.games[id]) return episode;
+    const skill = Curriculum.episode(id, level)?.skill;
+    const early = (skill && CurriculumContent.pools[skill.id] || []).filter(q => q.early);
+    if (!early.length) return episode;
+    const n = episode.items.length, start = ((level - 1) * n) % early.length;
+    const items = Array.from({ length: n }, (_, k) => {
+      const q = early[(start + k) % early.length];
+      return { text: q.text, context: '', choices: q.choices.slice(), answer: q.answer, format: 'choice' };
+    });
+    return { ...episode, items, early: true };
+  },
   prog(child, id) {
     child.gp = child.gp || {};
     child.gp[id] = Object.assign({ level: 1, best: {} }, child.gp[id] || {});
@@ -15,7 +28,7 @@ const GK = {
     const maxLevel = opts.maxLevel || GAME_EPISODES;
     const level = Math.max(1, Math.min(maxLevel, prog.level, opts.level || prog.level));
     const fun = gm.kind === 'fun';
-    const episode = EpisodeContent.game(id,level);
+    const episode = GK.forAge(EpisodeContent.game(id,level), id, level, child);
     let completedStops=0, stopOpen=false, finishing=false, releaseStop;
     let coins = 0, ended = false, disposed = false, acc = 0;
     let tutorialTimer;

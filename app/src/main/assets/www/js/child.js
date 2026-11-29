@@ -34,7 +34,7 @@ function gamesFor(c) { const allow = GAMES_FOR[kidMode(c)]; return GAMES.filter(
 HK.screens.pickChild = (el) => {
   const kids = Store.children();
   el.innerHTML = `
-    <div class="topbar"><img src="img/mark.png" style="width:40px;height:40px;object-fit:contain"><h1>Who is playing?</h1>
+    <div class="topbar"><img src="img/mark.webp" style="width:40px;height:40px;object-fit:contain"><h1>Who is playing?</h1>
       <button class="icon-btn" id="par">${icon('lock')}</button></div>
     <div class="scroll"><p class="muted pick-hint">Tap your picture to sign in</p><div class="tiles pick-kids">
       ${kids.map(c => `<button class="tile" data-id="${c.id}" style="--c:#fff;--cd:var(--line);color:var(--navy);align-items:center;text-align:center;min-height:180px">

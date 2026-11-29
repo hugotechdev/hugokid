@@ -37,14 +37,15 @@ const EpisodePlay = {
   ask(kit, item, activity, done) {
     const root = kit.el;
     const panel = document.createElement('section');
-    panel.className='overlay episode-stop';
+    const early=!!kit.episode.early;
+    panel.className='overlay episode-stop'+(early?' early-stop':'');
     panel.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="episode-stop-title">
-      <p class="episode-kicker">${esc(kit.episode.mode)} · ${activity} of ${kit.episode.items.length}</p>
+      ${early ? `<h2 id="episode-stop-title" class="early-q">${esc(item.text)}</h2>` : `<p class="episode-kicker">${esc(kit.episode.mode)} · ${activity} of ${kit.episode.items.length}</p>
       <h2 id="episode-stop-title">${esc(kit.episode.topic)}</h2>
-      <p>${esc(item.context || '')}</p><p><strong>${esc(item.text)}</strong></p>
-      <button class="btn small ghost" data-episode-listen>Listen</button>
+      <p>${esc(item.context || '')}</p><p><strong>${esc(item.text)}</strong></p>`}
+      <button class="btn small ghost" data-episode-listen>${icon('volume',18)} Listen</button>
       ${item.format==='writing' ? this.draftForm('Check that the draft fits the prompt. It stays in this activity.') :
-        `<div class="skill-choices">${shuffle(item.choices.slice()).map((label,index)=>`<button class="btn ghost" data-episode-choice="${index}">${esc(label)}</button>`).join('')}</div><p data-episode-feedback aria-live="polite"></p>`}
+        `<div class="skill-choices ${kit.episode.early && item.choices.every(label=>hasPic(label)) ? 'pic-choices' : ''}">${shuffle(item.choices.slice()).map((label,index)=>`<button class="btn ghost" data-episode-choice="${index}" data-label="${esc(label)}">${kit.episode.early && hasPic(label) ? pic(label,72)+'<span>'+esc(label)+'</span>' : esc(label)}</button>`).join('')}</div><p data-episode-feedback aria-live="polite"></p>`}
       <button class="btn small ghost" data-episode-exit>Leave episode</button></div>`;
     root.appendChild(panel);
     kit.body.inert=true;
@@ -53,6 +54,7 @@ const EpisodePlay = {
     $('[data-episode-exit]',panel).onclick=leave;
     const spoken=[item.context,item.text].filter(Boolean).join(' ');
     $('[data-episode-listen]',panel).onclick=()=>speak(spoken);
+    if (kit.episode.early) setTimeout(()=>{ if (panel.isConnected) speak(spoken); },300);
     let answered=false, independent=true;
     const advance=()=>{
       if (answered) return;
@@ -63,14 +65,15 @@ const EpisodePlay = {
     };
     if (item.format==='writing') this.draft(panel,advance);
     else $$('[data-episode-choice]',panel).forEach(btn=>btn.onclick=()=>{
-      if (btn.textContent.trim()===item.answer) {
+      if ((btn.dataset.label || btn.textContent.trim())===item.answer) {
         if (item.explanation) { speak('Correct. '+item.explanation); toast(item.explanation); }
         advance();
         return;
       }
       independent=false;
-      btn.disabled=true;
-      $('[data-episode-feedback]',panel).textContent='Look at the clues and try another answer.';
+      btn.disabled=true; Sfx.bad(); FX.shake(btn);
+      if (early) speak('Try again');
+      else $('[data-episode-feedback]',panel).textContent='Look at the clues and try another answer.';
     });
     $('[data-episode-listen]',panel).focus();
   },

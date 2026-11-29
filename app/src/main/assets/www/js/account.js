@@ -16,8 +16,8 @@ HK.screens.welcome = (el) => {
   el.classList.add('welcome');
   el.innerHTML = `<div class="center-col">
     <div class="hk-logo" aria-label="HUGO KID">
-      <div class="mark"><img class="book" src="img/logo-book.png" alt=""><img class="star" src="img/logo-star.png" alt=""></div>
-      <img class="word" src="img/logo-word.png" alt="HUGO KID - Learn, Play, Grow">
+      <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
+      <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
     </div>
     <div class="actions">
       <button class="btn block blue" id="parent">Create a parent account</button>
