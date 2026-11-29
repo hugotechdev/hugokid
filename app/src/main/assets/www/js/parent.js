@@ -84,6 +84,7 @@ HK.screens.pin = (el, p) => {
       Store.saveParent(par);
       Sfx.good();
       if (p.fromDashboard) { toast('Parent PIN set'); HK.back(); }
+      else if (p.forChildMode && p.openPlacement) HK.go('placement', {}, { replace: true });
       else if (p.forChildMode) HK.toChild();
       else if (mode === 'create') routeByRole();
       else { toast("PIN changed"); HK.back(); }
@@ -192,12 +193,12 @@ HK.screens.childForm = (el, p) => {
     }
 
     if (Store.children().length > 1) return HK.go('pickChild', {}, { reset: true });
-    Store.setActive(c.id); c.placeAsked = true; Store.saveChild(c);
-    return HK.go('placement', {}, { reset: !!p.first });
+    Store.setActive(c.id);
+    return HK.go('home', {}, { reset: !!p.first });
   };
   $('#save', el).onclick = () => save(false);
   const more = $('#more', el); if (more) more.onclick = () => save(true);
-  const pl = $('#place', el); if (pl) pl.onclick = () => { Store.setActive(c.id); if (!Store.parent()?.pinHash) return HK.go('pin', { mode: 'create', forChildMode: true }); HK.go('placement'); };
+  const pl = $('#place', el); if (pl) pl.onclick = () => { Store.setActive(c.id); if (!Store.parent()?.pinHash) return HK.go('pin', { mode: 'create', forChildMode: true, openPlacement: true }); HK.go('placement'); };
   const del = $('#del', el);
   if (del) del.onclick = () => confirmBox(el, 'Futa ' + c.name + '?', "Their stars, coins and progress will be deleted.", "Yes, delete", () => {
     Store.removeChild(c.id);
@@ -397,7 +398,7 @@ HK.screens.parentHome = (el, p) => {
       ? { mode: 'change' } : { mode: 'create', fromDashboard: true });
     $('#terms', body).onclick = () => HK.go('terms', { mode: 'view' });
     const ac = AI.cfg();
-    $('#aiset-sub', body).textContent = ac.key ? AI_PROVIDERS[ac.provider].name + (ac.enabled ? ' · imewashwa' : ' · imezimwa') : "Choose Gemini, Claude or ChatGPT";
+    $('#aiset-sub', body).textContent = ac.enabled?'Enabled on this device':'Disabled on this device';
     $('#aiset', body).onclick = () => HK.go('aiSettings');
     $('#lmset', body).onclick = () => HK.go('learningMode');
   }

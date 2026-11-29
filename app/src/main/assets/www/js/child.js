@@ -42,9 +42,6 @@ HK.screens.pickChild = (el) => {
     </div></div>`;
   $$('.tile', el).forEach(b => b.onclick = () => {
     Sfx.tap(); Store.setActive(b.dataset.id);
-    const k = Store.active();
-
-    if (!k.place && !k.placeAsked) { k.placeAsked = true; Store.saveChild(k); return HK.go('placement', {}, { reset: true }); }
     HK.go('home', {}, { reset: true });
   });
   $('#par', el).onclick = () => HK.askParent();

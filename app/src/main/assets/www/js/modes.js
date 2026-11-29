@@ -13,6 +13,7 @@ const NEEDS = { vision: 'Kuona hafifu', hearing: 'Kusikia hafifu', dyslexia: 'Ug
 function kidMode(c) {
   if (!c) return 'explorer';
   if (MODE_ORDER.includes(c.modeOverride)) return c.modeOverride;
+  if (c.place?.version === 2 && MODE_ORDER.includes(c.place.mode)) return c.place.mode;
   const a = ageYears(c.birth);
   let i = a <= 4 ? 0 : a <= 6 ? 1 : a <= 9 ? 2 : 3;
   const pl = c.place;
@@ -213,68 +214,129 @@ HK.screens.abc = el => {
   return () => { window.HK_onSpeech = null; HK.addLearnTime(c, Math.round((Date.now() - t0) / 1000)); };
 };
 
-/* ---------- Kipimo cha uwezo (dakika 5) ---------- */
-HK.screens.placement = (el, p) => {
-  const c = Store.active();
-  const age = ageYears(c.birth);
-  const steps = [
-    { k: 'math', lvl: 0, say: "Tap three stars", build: () => { const n = shuffle([1, 2, 3, 4]).slice(0, 3); if (!n.includes(3)) n[0] = 3; return shuffle(n).map(x => ({ html: `<span style="display:flex;flex-wrap:wrap;gap:3px;justify-content:center">${Array.from({ length: x }, () => '<svg width="30" height="30" viewBox="0 0 24 24" fill="#FFC20E" stroke="#D29E00" stroke-width="1.4"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.7l-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></svg>').join('')}</span>`, ok: x === 3 })); } },
-    { k: 'read', lvl: 1, say: "Tap the letter B", build: () => shuffle(['B', 'D', 'P']).map(x => ({ html: `<span style="font-size:52px;font-weight:700">${x}</span>`, ok: x === 'B' })) },
-    { k: 'read', lvl: 2, say: "Read this word, then tap its picture", text: 'CAT', build: () => shuffle(['Paka', 'Samaki', 'Tembo']).map(x => ({ html: ANIMALS[x](), ok: x === 'Paka' })) },
-    { k: 'math', lvl: 1, say: 'What is three plus two?', text: '3 + 2 = ?', build: () => shuffle([4, 5, 6]).map(x => ({ html: `<span style="font-size:44px;font-weight:700">${x}</span>`, ok: x === 5 })) },
-    { k: 'read', lvl: 3, say: "Read the sentence, then choose the answer", text: 'A giraffe has a long neck. Which animal has a long neck?', build: () => shuffle(['Twiga', 'Paka', 'Samaki']).map(x => ({ html: `<span style="font-size:24px;font-weight:700">${T(x)}</span>`, ok: x === 'Twiga' })), noSay: true },
-    { k: 'math', lvl: 2, say: '', text: '7 × 6 = ?', build: () => shuffle([42, 36, 48]).map(x => ({ html: `<span style="font-size:40px;font-weight:700">${x}</span>`, ok: x === 42 })), noSay: true },
-    { k: 'math', lvl: 3, say: '', text: 'What is 3/4 of 20?', build: () => shuffle([15, 12, 5]).map(x => ({ html: `<span style="font-size:40px;font-weight:700">${x}</span>`, ok: x === 15 })), noSay: true },
-  ].filter(s => age >= 5 || s.lvl <= 1);
-  const res = { read: 0, math: 0 };
-  let i = 0;
-  const intro = () => {
-    el.innerHTML = `<div class="center-col">
-      ${mascot('nuru', 110)}
-      <h2 style="font-size:24px;margin:14px 0 6px">Tucheze kidogo, ${esc(c.name)}!</h2>
-      <p class="muted" style="font-weight:500;max-width:320px">A few questions to find your level so we can prepare the right lessons for you. A parent can help read the instructions.</p>
-      <div style="height:20px"></div>
-      <button class="btn blue" id="go" style="min-width:220px">${icon('play', 22)} Anza</button>
-      <div style="height:12px"></div><button class="btn ghost small" id="skip">Skip for now</button></div>`;
-    speak('Let’s play, ' + c.name + '! I’ll ask you a few questions.');
-    $('#go', el).onclick = step; $('#skip', el).onclick = () => HK.go('home', {}, { reset: true });
+/* Placement uses the active learner's saved profile and entirely local question pools. */
+HK.screens.placement = el => {
+  const learner=Store.active();
+  let session;
+  let transitionTimer;
+  let audioTimer;
+  let busy=false;
+  let disposed=false;
+  let failureMessage='';
+  const live=()=>!disposed && el.isConnected;
+  const currentLearner=()=>{
+    const current=Store.active();
+    if(!learner || current?.id!==learner.id) throw new Error('Learner profile changed');
+    return current;
   };
-  const step = () => {
-    if (i >= steps.length) return finish();
-    const s = steps[i]; const opts = s.build();
-    el.innerHTML = `
-      <div class="topbar"><div class="g-progress" style="flex:1">${steps.map((_, k) => `<i class="${k < i ? 'done' : ''}"></i>`).join('')}</div>
-        ${s.say ? `<button class="icon-btn" id="say">${icon('volume', 22)}</button>` : ''}</div>
-      ${s.text ? `<div class="g-q" style="font-size:${s.text.length > 20 ? 20 : 36}px">${esc(s.text)}</div>` : ''}
-      <p class="tap-question">${esc(q.say)}</p><div class="tap-grid">${opts.map((o, k) => `<button class="tap-opt" data-k="${k}">${o.html}</button>`).join('')}</div>`;
-    if (s.say) { $('#say', el).onclick = () => speak(s.say); setTimeout(() => speak(s.say), 250); }
-    $$('.tap-opt', el).forEach(b => b.onclick = () => {
-      const ok = opts[+b.dataset.k].ok;
-      Sfx.tap();
-      if (ok) res[s.k] = Math.max(res[s.k], s.lvl + 1);
-      i++;
-
-      if (!ok) while (i < steps.length && steps[i].k === s.k && steps[i].lvl > s.lvl) i++;
-      setTimeout(step, 250);
+  const leave=()=>HK.go('home', {}, {reset:true});
+  const visual=choice=>{
+    if(choice.dots) return '<span aria-hidden="true">'+Array(choice.dots).fill('●').join(' ')+'</span>';
+    if(choice.color) return '<span aria-hidden="true" style="background:'+choice.color+';border-radius:16px;border:1px solid #8899b0;width:80%;height:65%;display:block"></span>';
+    if(choice.shape) {
+      const shape=SHAPES.find(value=>value[0].trim()===choice.shape);
+      return shape ? shapeSvg(shape,'#1b7296',70) : esc(choice.label);
+    }
+    if(choice.picture) return choice.picture==='Leaf' ? '<span aria-hidden="true" style="font-size:48px">🍃</span>' : (pic(choice.picture,80) || esc(choice.label));
+    return esc(choice.label);
+  };
+  function fail(stage,error) {
+    if(!live()) return;
+    clearTimeout(audioTimer);
+    console.error('[HUGO KID] Assessment failed: '+stage+' ('+(error instanceof Error?error.name:'UnknownError')+').');
+    busy=false;
+    intro(failureMessage || 'The assessment could not open. Please try again.');
+    $('#placement-status',el).focus();
+  }
+  function run(stage,action) {
+    if(!live() || busy) return;
+    busy=true;
+    clearTimeout(audioTimer);
+    const button=$('#placement-start',el);
+    if(button) {button.disabled=true;button.textContent='Preparing…';}
+    const status=$('#placement-status',el);
+    if(status) {status.setAttribute('role','status');status.textContent='Preparing your assessment…';}
+    el.setAttribute('aria-busy','true');
+    transitionTimer=setTimeout(()=>{
+      if(!live()) return;
+      try {action();}
+      catch(error) {fail(stage,error);}
+      finally {busy=false;el.removeAttribute('aria-busy');}
+    },50);
+  }
+  function intro(message='') {
+    el.innerHTML = `<div class="center-col">
+      ${mascot('nuru',110)}
+      <h2>Find your learning level</h2>
+      <p class="muted" style="max-width:320px">Answer a few short questions. A parent can help read the instructions.</p>
+      <p id="placement-status" tabindex="-1" style="min-height:1.5em;color:var(--navy)" role="${message?'alert':'status'}">${esc(message)}</p>
+      <button type="button" class="btn blue" id="placement-start" style="min-width:220px">${icon('play',22)} ${message?'Try again':'Start'}</button>
+      <button type="button" class="btn ghost small" id="placement-skip">Skip for now</button></div>`;
+    $('#placement-start',el).addEventListener('click',()=>run(session?'resume':'start',()=>{
+      failureMessage='';
+      const child=currentLearner();
+      if(!session) {
+        const validBirth=typeof child.birth==='string' && /^\d{4}-\d{2}-\d{2}$/.test(child.birth);
+        const birth=validBirth?new Date(child.birth+'T00:00:00Z'):null;
+        const age=birth && Number.isFinite(birth.getTime()) && birth<=new Date() && birth.toISOString().slice(0,10)===child.birth ? ageYears(child.birth) : null;
+        const profile={age,grade:child.grade};
+        if(Assessment.startingPoint(profile).profileReview) {
+          failureMessage='The saved age and class are far apart. Ask a parent to check the profile, or skip for now.';
+        }
+        session=Assessment.create(profile);
+      }
+      showQuestion();
+    }));
+    $('#placement-skip',el).addEventListener('click',()=>{
+      if(busy || !live()) return;
+      try {
+        const child=Store.active();
+        if(child?.id===learner?.id && child && !child.placeAsked) Store.saveChild({...child,placeAsked:true});
+        leave();
+      } catch(error) {fail('skip',error);}
     });
+  }
+  function showQuestion() {
+    currentLearner();
+    const item=session.pickNext();
+    if(!item) return finish();
+    const choices=shuffle(item.choices.slice());
+    const count=session.attempts.length+1;
+    const readPrompt=item.subject==='math' || item.visual || item.topic==='Letters' || item.topic==='Sounds';
+    el.innerHTML=`<div class="topbar">
+      <span class="grow">Question ${count} of ${session.range.total}</span>
+      <button type="button" class="icon-btn" id="placement-listen" aria-label="${readPrompt?'Read the question aloud':'Listen to instructions'}">${icon('volume',22)}</button></div>
+      <h2 class="tap-question" id="placement-question" tabindex="-1">${esc(item.prompt)}</h2>
+      <p id="placement-status" role="status" aria-live="polite" style="text-align:center"></p>
+      <div class="tap-grid">${choices.map((choice,index)=>`<button type="button" class="tap-opt" data-option="${index}" aria-label="${esc(choice.label)}" style="height:auto;min-height:90px;overflow-wrap:anywhere;white-space:normal;font-size:clamp(17px,4.5vw,30px)">${visual(choice)}</button>`).join('')}</div>`;
+    const title=$('#placement-question',el);
+    const narrate=()=>{if(live() && title.isConnected && !busy) speak(readPrompt?item.prompt:'Read the question and choose an answer.');};
+    $('#placement-listen',el).addEventListener('click',narrate);
+    audioTimer=setTimeout(narrate,250);
+    $$('.tap-opt',el).forEach(button=>button.addEventListener('click',()=>{
+      if(busy || !live() || !title.isConnected) return;
+      if(!session.answer(item.id,choices[+button.dataset.option].label)) return;
+      $$('.tap-opt',el).forEach(choice=>{choice.disabled=true;});
+      run('advance',showQuestion);
+    }));
+    title.focus();
+  }
+  function finish() {
+    const child=currentLearner();
+    const place={...session.results(),at:Date.now()};
+    Store.saveChild({...child,place,placeAsked:true});
+    el.innerHTML=`<div class="center-col">${kidAvatar(child,90)}
+      <h2>Assessment complete</h2>
+      <p>Suggested starting level <strong>${esc(Assessment.levels[place.level])}</strong></p>
+      <p class="muted">${place.confidence>=70?'We found a good starting point.':'We’ll start gently and adjust as you learn.'}</p>
+      <button type="button" class="btn" id="placement-home">${icon('home',22)} Continue to home</button></div>`;
+    $('#placement-home',el).addEventListener('click',leave);
+    $('#placement-home',el).focus();
+  }
+  intro(learner?'':'Choose a learner profile before starting.');
+  return ()=>{
+    disposed=true;
+    clearTimeout(transitionTimer);
+    clearTimeout(audioTimer);
   };
-  const finish = () => {
-    const cc = Store.active();
-    cc.place = { read: Math.min(3, res.read), math: Math.min(3, res.math), at: Date.now() };
-    Store.saveChild(cc);
-    const m = kidMode(cc);
-    Sfx.win(); confetti(el);
-    speak("Congratulations! We have prepared your journey.");
-    el.innerHTML = `<div class="center-col">
-      ${avatarSVG(cc.color, 110)}
-      <h2 style="font-size:24px;margin:14px 0 4px">Tayari!</h2>
-      <p class="muted" style="font-weight:500">Kiwango: <b style="color:var(--navy)">${esc(MODES[m].name)}</b></p>
-      <div class="card" style="width:100%;max-width:340px;margin-top:14px;text-align:left">
-        ${[['Kusoma', cc.place.read], ['Hesabu', cc.place.math]].map(([n, v]) => `<div class="row" style="justify-content:space-between;margin-top:8px"><b>${n}</b><span class="lvl-dots">${[1, 2, 3].map(k => `<i class="${k <= v ? 'on' : ''}"></i>`).join('')}</span></div>`).join('')}
-        <p style="font-size:13px;margin-top:10px">Nuru will keep following progress and adjust the level as the child grows.</p>
-      </div>
-      <div style="height:16px"></div><button class="btn" id="go" style="min-width:220px">${icon('home', 22)} Twende</button></div>`;
-    $('#go', el).onclick = () => HK.go('home', {}, { reset: true });
-  };
-  intro();
 };

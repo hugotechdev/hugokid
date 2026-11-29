@@ -186,7 +186,7 @@ HK.screens.hwNew = (el) => {
   };
 
   $('#ai', el).onclick = async () => {
-    if (!AI.cfg().key) {
+    if (!AI.ready()) {
       return modal(el, { iconName: 'sliders', title: "Set up AI first", text: "Choose Gemini, Claude or ChatGPT and enter the API key in Settings.", buttons: [{ label: "Open AI settings", onClick: () => HK.go('aiSettings') }, { label: 'Baadaye', cls: 'ghost' }] });
     }
     const b = $('#ai', el); b.disabled = true; b.innerHTML = 'AI inasoma homework...';

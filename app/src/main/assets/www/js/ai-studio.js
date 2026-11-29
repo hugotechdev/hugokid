@@ -12,7 +12,7 @@ LESSONS.ai = {
   ],
 };
 
-const STUDIO_RULES = AI_CHILD_RULES + `
+const STUDIO_RULES = 'Use clear, child-appropriate English and avoid personal details.' + `
 - Uko kwenye Studio ya AI: unamfundisha mtoto KUTUMIA AI kuunda vitu. Maudhui yote yawe ya umri wa watoto: bila vurugu, hofu, mapenzi wala chapa za biashara au wahusika wa filamu zenye hakimiliki.
 - Mpongeze mtoto kwa mawazo yake na umpe kidokezo kimoja cha kuboresha agizo lake.`;
 
@@ -46,7 +46,7 @@ function safeSVG(src) {
   const svg = doc.documentElement;
   if (!svg || svg.nodeName.toLowerCase() !== 'svg') return '';
   svg.querySelectorAll('script, foreignObject, image, a, iframe, use').forEach(n => n.remove());
-  svg.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /href/i.test(a.name)) n.removeAttribute(a.name); }));
+  [svg,...svg.querySelectorAll('*')].forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /href/i.test(a.name)) n.removeAttribute(a.name); }));
   svg.setAttribute('width', '100%'); svg.removeAttribute('height');
   return new XMLSerializer().serializeToString(svg);
 }
@@ -190,7 +190,7 @@ HK.screens.proj_draw = (el) => {
       const svg = safeSVG(raw);
       if (!svg) throw new Error('nosvg');
       const tip = (raw.split(/TIP:/i)[1] || '').trim();
-      $('#out', el).innerHTML = promptTip(d) + `<div class="lesson-card" style="padding:12px;margin:12px 0">${svg}</div>` +
+      $('#out', el).innerHTML = promptTip(d) + `<div class="lesson-card" style="padding:12px;margin:12px 0"><img alt="Generated artwork" src="data:image/svg+xml,${encodeURIComponent(svg)}" style="width:100%"></div>` +
         (tip ? `<div class="card"><b style="font-size:13px">Kidokezo cha Nuru</b><p>${esc(tip)}</p></div>` : '') +
         `<div class="btn-row"><button class="btn ghost" id="again">${icon('repeat', 20)} Badilisha</button><button class="btn" id="save" style="flex:2">${icon('check', 20)} Hifadhi picha</button></div>`;
       $('#again', el).onclick = () => { $('#d', el).focus(); toast("Add details, then Draw again"); };
@@ -260,7 +260,7 @@ HK.screens.creation = (el, p) => {
   if (!m) { HK.back(); return; }
   let html = '';
   if (m.type === 'story') html = `<div class="lesson-card" style="text-align:left">${m.data.map(t => `<p style="font-size:16px;line-height:1.6;color:var(--navy)">${esc(t)}</p>`).join('')}</div>`;
-  if (m.type === 'draw') html = `<div class="lesson-card" style="padding:12px">${safeSVG(m.data)}</div><p class="muted" style="padding:0 4px">${esc(m.summary)}</p>`;
+  if (m.type === 'draw') html = `<div class="lesson-card" style="padding:12px"><img alt="Generated artwork" src="data:image/svg+xml,${encodeURIComponent(safeSVG(m.data))}" style="width:100%"></div><p class="muted" style="padding:0 4px">${esc(m.summary)}</p>`;
   if (m.type === 'quiz') html = `<button class="btn block" id="play">${icon('play', 20)} Cheza</button>` + m.data.map((q, i) => `<div class="card" style="margin-top:12px"><b>${i + 1}. ${esc(q.q)}</b></div>`).join('');
   if (m.type === 'video') html = (m.data.scenes || []).map((s, i) => `<div class="card"><span class="chip-tag teal">Tukio ${i + 1}</span><h3 style="margin-top:8px">${esc(s.scene)}</h3><p>${esc(s.action)}</p>${s.say ? `<p style="font-style:italic">"${esc(s.say)}"</p>` : ''}</div>`).join('');
   if (m.type === 'design') html = `<div class="card"><h3>${esc(m.data.goal)}</h3><p>${esc(m.data.controls)}</p><p style="margin-top:8px">${(m.data.rules || []).map(r => '• ' + esc(r)).join('<br>')}</p></div>`;

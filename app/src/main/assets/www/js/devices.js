@@ -36,7 +36,7 @@ HK.screens.devices=(el,{id})=>{
     path='/api/children/'+c.serverId+'/device';
     const d=await Net.get(path);
     const a=JSON.parse(d.activity||'{}');
-    $('#activity',el).textContent=d.seen ? (d.requested?'Extra time requested. ':'')+'Last seen '+new Date(d.seen).toLocaleString()+'. Today: learning '+Math.round(a.learn/60||0)+' min, games '+Math.round(a.game/60||0)+' min. Homework completed: '+(a.homework||0)+'. Stars: '+(a.stars||0)+'.' : 'No linked device yet.';
+    $('#activity',el).textContent=d.seen ? (d.requested?'Extra time requested. ':'')+'Last seen '+new Date(d.seen).toLocaleString()+'. Today: learning '+Math.round(a.learn/60||0)+' min, games '+Math.round(a.game/60||0)+' min. Homework completed: '+(a.homework||0)+'.' : 'No linked device yet.';
   }
   const ready=init();ready.catch(e=>toast(e.message));
   $('#pair',el).onclick=async()=>{try{await ready; const r=await Net.post(path+'-code',{bedtime:Store.settings().bedtime});$('#code',el).textContent='Link code: '+r.code+' (10 minutes). Your private offline approval PIN: '+r.pin+'. Keep this PIN with the parent.';}catch(e){toast(e.message);}};
@@ -52,10 +52,10 @@ async function syncDevice(request=false){
     return;
   }
   const token=Net.token();
-  const work=await HWDB.byChild(c.id).catch(()=>[]);
   if(token!==Net.token())return;
   Curriculum.sync(c,true).catch(()=>{});
-  const d=await Net.post('/api/device/status',{...Store.usage(c.id),stars:c.stars,request,homework:work.filter(h=>['approved','submitted'].includes(h.status)).length});
+  const {learn,game}=Store.usage(c.id);
+  const d=await Net.post('/api/device/status',{learn,game,request});
   if(token!==Net.token())return;
   Store.set('remoteUntil',d.until);
   if(Store.settings().bedtime!==d.bedtime)Store.saveSettings({...Store.settings(),bedtime:d.bedtime});

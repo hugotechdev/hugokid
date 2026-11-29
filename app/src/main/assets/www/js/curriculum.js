@@ -35,7 +35,7 @@ const Curriculum = (() => {
     const current = previous.catch(()=>{}).then(async () => {
       if (Net.token() !== token || Net.accessScreen() || !Store.child(child.id)) return;
       const value = state(Store.child(child.id));
-      const remote = await Net.put('/api/children/'+child.serverId+'/curriculum',{progress:value});
+      const remote = await Net.put('/api/children/'+child.serverId+'/curriculum',{progress:{skills:Object.fromEntries(Object.entries(value.skills || {}).map(([id,record])=>[id,{seen:record.seen}]))}});
       if (Net.token() === token && !Net.accessScreen()) {
         latestSync.set(key,Date.now());
         save(child,remote);

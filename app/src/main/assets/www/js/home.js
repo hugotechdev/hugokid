@@ -44,6 +44,7 @@ HK.screens.home = (el) => {
   if (!c) { HK.boot(); return; }
   if (HK.isBedtime()) { HK.go('sleep', {}, { replace: true }); return; }
   applyNeeds(c);
+  if (!c.place && !c.placeAsked) { HK.go('placement', {}, { replace: true }); return; }
   if (Net.online() && Net.role() === 'parent') { SchoolSync.pull(c).then(() => homeworkBadge(el, c)).catch(() => {}); Net.connect(c.serverId); SchoolSync.maybePush(); }
   if (Net.role() === 'child') {
     SchoolSync.pull(c).then(() => homeworkBadge(el, c)).catch(() => {});

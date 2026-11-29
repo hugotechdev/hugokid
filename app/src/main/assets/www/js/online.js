@@ -59,7 +59,7 @@ async function renderParentSchool(body) {
       out.textContent = 'Nuru anaandaa ripoti...';
       const avg = a => a && a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
       const local = { mode: MODES[kidMode(c)].name, reading: avg((c.skillLog || {}).read), math: avg((c.skillLog || {}).math), learned: Object.fromEntries(Object.entries(c.learned || {}).map(([k, v]) => [k, v.length])) };
-      try { const r = await Net.post(`/api/children/${c.serverId}/report/ai`, { local }); out.textContent = r.text; }
+      try { const r = await Net.post(`/api/children/${c.serverId}/report/ai`, {}); out.textContent = r.text; }
       catch (e) {
         if (AI.ready()) { try { out.textContent = await AI.ask({ system: 'Write to the parent in clear, simple English.', text: `Andika ripoti fupi (sentensi 3) ya ${c.name}: anapofanya vizuri, anapokwama, na pendekezo moja. Takwimu: ${JSON.stringify(local)}`, maxTokens: 300 }); } catch (x) { out.textContent = x.message; } }
         else out.textContent = e.message;

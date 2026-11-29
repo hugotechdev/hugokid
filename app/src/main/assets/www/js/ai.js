@@ -1,110 +1,30 @@
+/* Remove provider credentials left by versions that stored keys on the device. */
+try {
+  for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index);
+    if(!/^hk_(?:(?:linked|parent)_\d+_)?ai$/.test(key||'')) continue;
+    let enabled=true;
+    try { enabled=JSON.parse(localStorage.getItem(key))?.enabled!==false; } catch {}
+    localStorage.setItem(key,JSON.stringify({enabled}));
+  }
+} catch {}
 
-
-const AI_PROVIDERS = {
-  gemini: { name: 'Gemini (Google)', model: 'gemini-2.0-flash', keyHint: 'AIza...', link: 'aistudio.google.com' },
-  claude: { name: 'Claude (Anthropic)', model: 'claude-sonnet-4-5', keyHint: 'sk-ant-...', link: 'console.anthropic.com' },
-  openai: { name: 'ChatGPT (OpenAI)', model: 'gpt-4o-mini', keyHint: 'sk-...', link: 'platform.openai.com' },
-};
-
-const AI_CHILD_RULES = `Wewe ni "Nuru", rafiki na mwalimu msaidizi mpole ndani ya programu ya watoto HUGO KID (Tanzania).
-Sheria zako:
-- Unaongea na mtoto wa miaka 3 hadi 12. Tumia lugha rahisi, sentensi fupi, na upole.
-- Always reply in clear, simple English, even if the child asks in another language.
-- Kwenye homework au maswali ya shule: USIMPE jibu la mwisho. Mwongoze hatua kwa hatua kwa maswali madogo na mfano unaofanana.
-- Usizungumze mambo yasiyofaa watoto (vurugu, mapenzi, vitisho, siasa, mambo ya kutisha). Mtoto akiuliza hayo, mwambie kwa upole amuulize mzazi au mwalimu.
-- Usiulize wala kuhifadhi taarifa binafsi (anwani, simu, shule). Mtoto akisema yuko hatarini au ana huzuni kubwa, mwambie amweleze mzazi au mtu mzima anayemwamini sasa hivi.
-- Msifu kwa juhudi zake. Majibu yasizidi sentensi 5.`;
 
 const AI = {
   cfg() {
-    return Object.assign({ provider: 'gemini', key: '', model: '', enabled: true }, Store.get('ai', {}));
+    const old=Store.get('ai',{})||{};
+    const prefs={enabled:old.enabled!==false};
+    if(Object.keys(old).some(key=>key!=='enabled')) Store.set('ai',prefs);
+    return prefs;
   },
-  save(c) { Store.set('ai', c); },
-  ready() { const c = this.cfg(); return !!(c.enabled && c.key); },
-
-  /* opts: { system, text, images: [dataURL], maxTokens, history: [{role:'user'|'assistant', text}] } */
+  save({enabled}) { Store.set('ai',{enabled:!!enabled}); },
+  ready() { return !!(Net.online() && this.cfg().enabled && !Net.accessScreen()); },
   async ask(opts) {
-    const c = this.cfg();
-    if (!c.key) throw new Error("The parent has not set an AI API key");
-    const p = c.provider;
-    const model = (c.model || AI_PROVIDERS[p].model).trim();
-    const max = opts.maxTokens || 700;
-
-    if (typeof I18N !== 'undefined' && I18N.lang === 'en' && !/kama lilivyo/.test(opts.text)) {
-      const json = /JSON|Rudisha [{[]/.test((opts.system || '') + opts.text);
-      opts = { ...opts, text: opts.text + (json ? '\n\n(Write every text value in simple English. Keep the JSON keys unchanged.)' : '\n\n(Reply in simple English.)') };
-    }
-    const imgs = (opts.images || []).map(d => {
-      const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(d) || [];
-      return { mime: m[1] || 'image/jpeg', data: m[2] || '' };
-    });
-    const hist = opts.history || [];
-    let res, j;
-
-    if (p === 'claude') {
-      const content = [];
-      imgs.forEach(i => content.push({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } }));
-      content.push({ type: 'text', text: opts.text });
-      res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': c.key,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model, max_tokens: max, system: opts.system || AI_CHILD_RULES,
-          messages: [...hist.map(h => ({ role: h.role, content: h.text })), { role: 'user', content }],
-        }),
-      });
-      j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((j.error && j.error.message) || ('Claude error ' + res.status));
-      return (j.content || []).map(x => x.text || '').join('').trim();
-    }
-
-    if (p === 'openai') {
-      const content = [{ type: 'text', text: opts.text }];
-      imgs.forEach(i => content.push({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }));
-      res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + c.key },
-        body: JSON.stringify({
-          model, max_tokens: max,
-          messages: [{ role: 'system', content: opts.system || AI_CHILD_RULES },
-            ...hist.map(h => ({ role: h.role, content: h.text })), { role: 'user', content }],
-        }),
-      });
-      j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((j.error && j.error.message) || ('OpenAI error ' + res.status));
-      return ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
-    }
-
-    // Gemini
-    const parts = [];
-    imgs.forEach(i => parts.push({ inline_data: { mime_type: i.mime, data: i.data } }));
-    parts.push({ text: opts.text });
-    res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(c.key), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: opts.system || AI_CHILD_RULES }] },
-        contents: [...hist.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.text }] })), { role: 'user', parts }],
-        generationConfig: { maxOutputTokens: max },
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        ],
-      }),
-    });
-    j = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((j.error && j.error.message) || ('Gemini error ' + res.status));
-    const cand = j.candidates && j.candidates[0];
-    const txt = cand && cand.content && cand.content.parts ? cand.content.parts.map(x => x.text || '').join('') : '';
-    if (!txt) throw new Error("The AI gave no answer (it may have been blocked for safety)");
-    return txt.trim();
+    if (!this.ready()) throw new Error('AI requires an active online account.');
+    const result=await Net.post('/api/ai/assist',{text:opts.text,instructions:opts.system,images:opts.images,
+      history:opts.history?.slice(-8).map(turn=>({role:turn.role,text:String(turn.text).slice(0,1200)})),maxTokens:opts.maxTokens});
+    if(typeof result?.text!=='string' || !result.text.trim()) throw new Error('The AI provider returned no response.');
+    return result.text;
   },
 
   async readHomework(images) {
@@ -128,51 +48,14 @@ Andika kila swali kama lilivyo kwenye karatasi (pamoja na namba na hesabu). Usit
   },
 };
 
-HK.screens.aiSettings = (el) => {
-  const c = AI.cfg();
-  el.innerHTML = `
-    <div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>HUGOKID AI</h1></div>
-    <div class="scroll">
-      <div class="card"><p>Chagua AI na uweke API key yako. AI inasoma homework kutoka kwenye picha na inamsaidia mtoto hatua kwa hatua bila kumpa jibu. Key inakaa kwenye simu hii tu.</p></div>
-      <label class="label">Choose AI</label>
-      <div class="chips" id="prov">${Object.entries(AI_PROVIDERS).map(([k, v]) => `<button class="chip ${c.provider === k ? 'on' : ''}" data-p="${k}">${v.name}</button>`).join('')}</div>
-      <label class="label">API key</label>
-      <input class="field" id="key" type="password" autocomplete="off" placeholder="" value="${esc(c.key)}">
-      <p class="muted" style="font-size:13px;font-weight:700;margin:8px 2px 0" id="where"></p>
-      <label class="label">Model (optional)</label>
-      <input class="field" id="model" placeholder="" value="${esc(c.model)}">
-      <label class="label">Nuru assistant for the child</label>
-      <div class="chips" id="en"><button class="chip ${c.enabled ? 'on' : ''}" data-v="1">Washa</button><button class="chip ${!c.enabled ? 'on' : ''}" data-v="0">Zima</button></div>
-      <div style="height:22px"></div>
-      <div class="btn-row"><button class="btn ghost" id="test">${icon('send', 20)} Jaribu</button><button class="btn" id="save">${icon('check', 20)} Hifadhi</button></div>
-      <div style="height:18px"></div>
-      <button class="btn block ghost" id="log">${icon('file', 20)} Mazungumzo ya mtoto na Nuru</button>
-    </div>`;
-  let prov = c.provider, enabled = c.enabled;
-  const upd = () => {
-    const P = AI_PROVIDERS[prov];
-    $('#key', el).placeholder = P.keyHint;
-    $('#model', el).placeholder = P.model;
-    $('#where', el).textContent = 'Pata key kwenye ' + P.link;
-  };
-  $$('#prov .chip', el).forEach(b => b.onclick = () => { prov = b.dataset.p; $$('#prov .chip', el).forEach(x => x.classList.toggle('on', x === b)); $('#model', el).value = ''; upd(); });
-  $$('#en .chip', el).forEach(b => b.onclick = () => { enabled = b.dataset.v === '1'; $$('#en .chip', el).forEach(x => x.classList.toggle('on', x === b)); });
-  const collect = () => ({ provider: prov, key: $('#key', el).value.trim(), model: $('#model', el).value.trim(), enabled });
-  $('#save', el).onclick = () => { AI.save(collect()); Sfx.good(); toast("AI saved"); HK.back(); };
-  $('#test', el).onclick = async () => {
-    AI.save(collect());
-    const b = $('#test', el); b.disabled = true; b.textContent = 'Inajaribu...';
-    try {
-      const a = await AI.ask({ text: "Say \"Hello! I am Nuru\" in one sentence.", maxTokens: 60 });
-      modal(el, { iconName: 'check', title: "AI is working", text: a, buttons: [{ label: 'Sawa' }] });
-    } catch (e) {
-      modal(el, { iconName: 'x', iconColor: 'var(--coral)', title: 'Imeshindikana', text: e.message, buttons: [{ label: 'Sawa' }] });
-    }
-    b.disabled = false; b.innerHTML = icon('send', 20) + ' Jaribu';
-  };
-  $('#log', el).onclick = () => HK.go('aiLog');
-  $('#bk', el).onclick = () => HK.back();
-  upd();
+HK.screens.aiSettings = el => {
+  el.innerHTML=`<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>Nuru assistant</h1></div>
+    <div class="scroll"><div class="card"><p>Nuru uses the AI provider configured by the app administrator.</p>
+    <label><input id="ai-enabled" type="checkbox" ${AI.cfg().enabled?'checked':''}> Enable Nuru on this device</label></div>
+    <button id="save" class="btn block">Save</button><button id="log" class="btn block ghost">View conversations</button></div>`;
+  $('#bk',el).onclick=()=>HK.back();
+  $('#save',el).onclick=()=>{AI.save({enabled:$('#ai-enabled',el).checked});HK.back();};
+  $('#log',el).onclick=()=>HK.go('aiLog');
 };
 
 HK.screens.aiLog = (el) => {
@@ -229,7 +112,7 @@ HK.screens.tutor = (el) => {
     try {
       const age = ageYears(c.birth);
       const langNote = ' Reply in simple English.';
-      const a = await AI.ask({ text: `(Mtoto anaitwa ${c.name}, ana miaka ${age}.${langNote}) ${text}`, history: hist.slice(-8), maxTokens: 400 });
+      const a = await AI.ask({ text: `(Learner age ${age}.${langNote}) ${text}`, history: hist.slice(-8), maxTokens: 400 });
       wait.textContent = a; speak(a);
       hist.push({ role: 'user', text }, { role: 'assistant', text: a });
       AI.log(c.id, text, a);
