@@ -50,7 +50,7 @@ const HK = window.HK = {
   },
 
   allowsAccess(name, params) {
-    if (['welcome', 'acctAuth', 'forgotPassword', 'resetPassword', 'accessCheck', 'deviceLink', 'mfaSetup'].includes(name)) return true;
+    if (['welcome', 'acctAuth', 'forgotPassword', 'resetPassword', 'accessCheck', 'deviceLink', 'mfaSetup', 'mfaCode', 'adminLogin'].includes(name)) return true;
     if (name === 'terms' && params?.mode === 'view') return true;
     const gate = Net.accessScreen();
     if (name === 'accountAccess' || name === 'registration') return gate === name;
@@ -119,6 +119,7 @@ const HK = window.HK = {
         history.replaceState(null, '', location.pathname + location.search);
         return this.go('resetPassword', { token: reset[1] }, { reset: true });
       }
+      if (IS_WEB && /^\/admin\/?$/.test(location.pathname) && Net.role() !== 'superadmin') return this.go('adminLogin', {}, { reset: true });
       if (Net.token() && navigator.onLine !== false) {
         this.startingAccess = true;
         this.go('accessCheck', {}, { reset: true });

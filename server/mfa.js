@@ -17,6 +17,21 @@ const enabled=()=>/^[a-f0-9]{64}$/i.test(process.env.ADMIN_MFA_SECRET||'');
 const role=user=>['superadmin','school_admin'].includes(user?.role);
 const required=user=>enabled() && role(user);
 const enrolled=userId=>!!q.get('SELECT 1 FROM admin_mfa WHERE user_id=?',userId);
+/* Lost phone: set ADMIN_MFA_RESET to the administrator's email on Railway, restart once, set up the authenticator again,
+   then delete ADMIN_MFA_RESET. Only someone with access to the server settings can do this. */
+{
+  /* Runs once per value: "hugo@example.tz", and later "hugo@example.tz 2" for another reset. */
+  const request=String(process.env.ADMIN_MFA_RESET||'').trim().toLowerCase();
+  const email=request.split(/\s+/)[0];
+  const done=q.get("SELECT value FROM settings WHERE key='admin_mfa_reset'")?.value;
+  const admin=email && done!==JSON.stringify(request) && q.get("SELECT id FROM users WHERE lower(email)=? AND role IN ('superadmin','school_admin')",email);
+  if(admin) q.run("INSERT INTO settings(key,value) VALUES('admin_mfa_reset',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(request));
+  if(admin && q.run('DELETE FROM admin_mfa WHERE user_id=?',admin.id).changes) {
+    q.run('DELETE FROM sessions WHERE user_id=?',admin.id);
+    securityEvent('admin_mfa_reset',{actor:admin.id,severity:'alert'});
+    console.warn('[HUGO KID] Authenticator removed for '+email+'. Sign in to set it up again, then delete ADMIN_MFA_RESET.');
+  }
+}
 function encode(bytes) {
   let value=0,bits=0,out='';
   for(const byte of bytes) {

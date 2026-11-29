@@ -116,10 +116,11 @@ async function main() {
         await control('[data-screen="accountAccess"]');
         if (!Net.user() || Net.user().registration_pending) throw new Error('Parent registration did not finish');
         await click('#access-signout');
-        await use('#login', login);
-        await use('#pass', password);
-        await use('#otp', code);
-        await click('#go');
+        HK.go('adminLogin', {}, { reset: true });
+        await use('#admin-email', login);
+        await use('#admin-pass', password);
+        await click('#admin-go');
+        if (code) { await use('#code', code); await click('#code-go'); }
         await control('[data-screen="changePass"]');
         await use('#old', password);
         await use('#new', password + '-changed');

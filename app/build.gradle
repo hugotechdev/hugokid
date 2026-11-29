@@ -11,8 +11,8 @@ android {
         applicationId "tz.co.hugotech.hugokid"
         minSdk 26
         targetSdk 34
-        versionCode 50
-        versionName "2.9.9"
+        versionCode 51
+        versionName "2.10.0"
     }
 
     /* Ufunguo wa kudumu wa kusaini (kutoka GitHub Secrets). Bila huo, APK ya debug inajengwa. */

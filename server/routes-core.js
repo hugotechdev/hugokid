@@ -84,6 +84,11 @@ route('POST', '/api/login', (u, b, req) => {
     securityEvent('login_denied',{actor:user?.id});
     fail(401, 'Wrong sign-in details');
   }
+  /* The HUGO TECH owner account signs in only through /admin, never through the family and school page. */
+  if(user.role==='superadmin' && b.portal!=='admin') {
+    securityEvent('admin_wrong_portal',{actor:user.id,severity:'alert'});
+    fail(403,'Use the administrator sign-in page.');
+  }
   let passedMfa=false;
   if(mfa.required(user) && A.accessStatus(user)!=='pending' && !mfa.enrolled(user.id)) {
     /* First sign-in: the administrator sets up an authenticator. After enrolling, set ADMIN_MFA_SELF_SETUP=0
@@ -94,6 +99,8 @@ route('POST', '/api/login', (u, b, req) => {
     return { mfa_setup: true, ...mfa.beginSetup(user.id), account: user.email || user.phone || '' };
   }
   if(mfa.required(user) && A.accessStatus(user)!=='pending') {
+    /* Step two: the password was right, now ask for the authenticator code. */
+    if(!(typeof b.otp==='string' && b.otp.trim())) return { mfa_required: true };
     const outcome=mfa.verify(user.id,b.otp);
     if(outcome!=='ok') {
       if(b.otp || ['unenrolled','unavailable'].includes(outcome)){t.n++;tries.set(login,t);}

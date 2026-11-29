@@ -49,7 +49,7 @@ printf '%s: OK\n' "$3"
   const get = (path, token, status) => api('GET', path, token, undefined, status);
   const post = (path, token, data, status) => api('POST', path, token, data, status);
   const put = (path, token, data, status) => api('PUT', path, token, data, status);
-  const signIn = (login, password = testPass, otp) => post('/login', null, { login, password, otp });
+  const signIn = (login, password = testPass, otp) => post('/login', null, { login, password, otp, ...(login === adminLogin ? { portal: 'admin' } : {}) });
   function seedAdmin(login) {
     const fixture=new DatabaseSync(join(directory,'hugokid.db'));
     try {
@@ -82,15 +82,16 @@ printf '%s: OK\n' "$3"
   assert.equal((await get('/tts/status')).enabled, false);
 
   /* admin ambaye hajawasha MFA anapewa ufunguo wa kuiwasha, si session */
-  const setup=await post('/login',null,{login:adminLogin,password:testPass},200);
+  await post('/login',null,{login:adminLogin,password:testPass},403);
+  const setup=await post('/login',null,{login:adminLogin,password:testPass,portal:'admin'},200);
   assert.ok(setup.mfa_setup && setup.setup && /^[A-Z2-7]{32}$/.test(setup.key) && !setup.token);
   await post('/login/mfa-setup',null,{setup:setup.setup,otp:'000000'},401);
   seedAdmin(adminLogin);
-  await post('/login',null,{login:adminLogin,password:testPass},401);
+  assert.equal((await post('/login',null,{login:adminLogin,password:testPass,portal:'admin'},200)).mfa_required,true);
   const { token: oldAdmin } = await signIn(adminLogin,testPass,otp(-1));
   const code=otp();
   const { token: admin } = await signIn(adminLogin,testPass,code);
-  await post('/login',null,{login:adminLogin,password:testPass,otp:code},401);
+  await post('/login',null,{login:adminLogin,password:testPass,otp:code,portal:'admin'},401);
   await get('/admin/stats', admin, 403);
   await post('/password', admin, { old: testPass, new: testPass + 'changed' });
   await get('/me', oldAdmin, 401);

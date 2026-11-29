@@ -42,7 +42,6 @@ HK.screens.acctAuth = (el, p) => {
         ${tab === 'login' ? `
           <label class="label">Phone or email</label><input class="field" id="login" autocomplete="username" placeholder="07xx xxx xxx">
           <label class="label">Password</label><input class="field" id="pass" type="password" autocomplete="current-password">
-          <label class="label" for="otp">Authenticator code (administrators)</label><input class="field" id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
           <div style="height:18px"></div><button class="btn block" id="go">${icon('key', 20)} Sign in</button>
           <button class="btn small ghost" id="forgot-password" style="margin-top:14px">Forgot password?</button>
           <button class="btn block ghost" id="link-device" style="margin-top:14px">Use a child link code</button>`
@@ -82,7 +81,8 @@ HK.screens.acctAuth = (el, p) => {
     try {
       let r;
       if (tab === 'login') {
-        r = await Net.post('/api/login', { login: $('#login', el).value, password: $('#pass', el).value, otp: $('#otp',el).value.trim() });
+        r = await Net.post('/api/login', { login: $('#login', el).value, password: $('#pass', el).value });
+        if (r.mfa_required) return HK.go('mfaCode', { login: $('#login', el).value, password: $('#pass', el).value });
       } else {
         if (!$('#ok', el).checked) throw new Error("Accept the terms first");
         const k = $('#registration-kind', el).value;
@@ -285,6 +285,67 @@ function bindLockedDeviceControls(el) {
 }
 
 /* Admin anawasha uthibitisho wa hatua mbili (MFA) mwenyewe mara ya kwanza */
+/* Signs in after the password was accepted, for any account that asked for a code. */
+async function finishSignIn(r) {
+  if (r.mfa_setup) return HK.go('mfaSetup', { setup: r.setup, key: r.key, account: r.account });
+  Net.acceptSession(r.token, r.user);
+  Sfx.good();
+  routeByRole();
+}
+
+/* HUGO TECH owner sign-in, at /admin only. */
+HK.screens.adminLogin = el => {
+  el.classList.add('admin-login');
+  el.innerHTML = `<div class="scroll admin-login-box">
+      <div class="admin-brand"><img src="img/mark.webp" alt="" width="64" height="64"><div><b>HUGO KID</b><span>Administrator</span></div></div>
+      <div class="card">
+        <h1>Administrator sign-in</h1>
+        <label class="label" for="admin-email">Email</label><input class="field" id="admin-email" type="email" autocomplete="username" maxlength="254">
+        <label class="label" for="admin-pass">Password</label><input class="field" id="admin-pass" type="password" autocomplete="current-password" maxlength="128">
+        <button class="btn block navy" id="admin-go" style="margin-top:18px">${icon('key', 20)} Continue</button>
+        <p class="muted" style="margin-top:12px">Parents, schools and teachers sign in from the main page.</p>
+      </div></div>`;
+  const go = async () => {
+    const button = $('#admin-go', el); button.disabled = true;
+    try {
+      const login = $('#admin-email', el).value, password = $('#admin-pass', el).value;
+      const r = await Net.post('/api/login', { login, password, portal: 'admin' });
+      if (!el.isConnected) return;
+      if (r.mfa_required) return HK.go('mfaCode', { login, password, portal: 'admin' });
+      await finishSignIn(r);
+    } catch (e) { toast(e.message); button.disabled = false; }
+  };
+  $('#admin-go', el).onclick = go;
+  $('#admin-pass', el).onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#admin-email', el).focus();
+};
+
+/* Second step: the 6-digit code from Google or Microsoft Authenticator. */
+HK.screens.mfaCode = (el, p) => {
+  if (!p.login || !p.password) return HK.go(p.portal === 'admin' ? 'adminLogin' : 'acctAuth', {}, { replace: true });
+  el.innerHTML = `<div class="topbar"><button class="icon-btn" id="code-back" aria-label="Back">${icon('back')}</button><h1>Authenticator code</h1></div>
+    <div class="scroll" style="max-width:520px;margin:0 auto;width:100%"><div class="card">
+      <p>Open Google Authenticator or Microsoft Authenticator on your phone and type the 6-digit code shown for <b>HUGO KID</b>.</p>
+      <input class="field" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="font-size:28px;letter-spacing:8px;text-align:center" aria-label="6-digit code">
+      <button class="btn block" id="code-go" style="margin-top:16px">${icon('check', 20)} Sign in</button>
+    </div></div>`;
+  $('#code-back', el).onclick = () => HK.back();
+  const go = async () => {
+    const otp = $('#code', el).value.replace(/\D/g, '');
+    if (otp.length !== 6) return toast('Enter the 6-digit code.');
+    const button = $('#code-go', el); button.disabled = true;
+    try {
+      const r = await Net.post('/api/login', { login: p.login, password: p.password, otp, ...(p.portal ? { portal: p.portal } : {}) });
+      if (!el.isConnected) return;
+      p.password = '';
+      await finishSignIn(r);
+    } catch (e) { toast(e.message); button.disabled = false; $('#code', el).select(); }
+  };
+  $('#code-go', el).onclick = go;
+  $('#code', el).oninput = e => { if (e.target.value.replace(/\D/g, '').length === 6) go(); };
+  $('#code', el).focus();
+};
+
 HK.screens.mfaSetup = (el, p) => {
   const key = String(p.key || '');
   const uri = 'otpauth://totp/' + encodeURIComponent('HUGO KID:' + (p.account || 'admin')) + '?secret=' + key + '&issuer=' + encodeURIComponent('HUGO KID');

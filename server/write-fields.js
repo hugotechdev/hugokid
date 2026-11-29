@@ -1,7 +1,7 @@
 const writes = {
   'POST /api/ws/ticket':'child_id',
   'POST /api/register':'kind terms name phone email password school',
-  'POST /api/login':'login password otp', 'POST /api/login/mfa-setup':'setup otp', 'POST /api/logout':'', 'POST /api/password':'old new',
+  'POST /api/login':'login password otp portal', 'POST /api/login/mfa-setup':'setup otp', 'POST /api/logout':'', 'POST /api/password':'old new',
   'POST /api/password/forgot':'email', 'POST /api/password/reset':'token password',
   'PUT /api/registration':'children name region district levels studentCount complete',
   'PUT /api/school':'name region district levels',
