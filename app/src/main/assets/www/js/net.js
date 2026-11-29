@@ -67,7 +67,7 @@ const Net = {
   },
 
   async api(method, path, body, signal) {
-    const publicAuth = ['/api/login', '/api/register', '/api/password/forgot', '/api/password/reset'].includes(path);
+    const publicAuth = ['/api/login', '/api/login/mfa-setup', '/api/register', '/api/password/forgot', '/api/password/reset'].includes(path);
     const token = publicAuth ? null : this.token();
     let r;
     try {
@@ -113,14 +113,26 @@ const Net = {
 
   /* ----- WebSocket ----- */
   ws: null, wsChild: null, handlers: new Set(), _retry: null,
-  connect(childId) {
+  async connect(childId) {
     if (!this.online() || this.accessScreen()) return;
-    if (this.ws && this.wsChild === (childId || null) && this.ws.readyState <= 1) return;
+    const target=childId || null;
+    if (this.wsChild===target && (this._connectAttempt || (this.ws && this.ws.readyState<=1))) return;
     this.closeWs();
-    this.wsChild = childId || null;
-    const u = this.base().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(this.token()) + (childId ? '&child=' + childId : '');
+    this.wsChild=target;
+    const attempt={};
+    this._connectAttempt=attempt;
     let ws;
-    try { ws = new WebSocket(u); } catch (e) { return; }
+    try {
+      const {ticket}=await this.post('/api/ws/ticket',target ? {child_id:target} : {});
+      if(this._connectAttempt!==attempt || this.accessScreen()) return;
+      const url=this.base().replace(/^http/,'ws')+'/ws?ticket='+encodeURIComponent(ticket);
+      ws=new WebSocket(url);
+    } catch {
+      if(this._connectAttempt===attempt && navigator.onLine!==false && !this.accessScreen()) this._retry=setTimeout(()=>this.connect(target),5000);
+      return;
+    } finally {
+      if(this._connectAttempt===attempt) this._connectAttempt=null;
+    }
     this.ws = ws;
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'customer_notice') document.getElementById('customer-notices')?.dispatchEvent(new Event('customer-notice')); this.handlers.forEach(h => { try { h(m); } catch (x) {} }); };
     ws.onclose = () => {
@@ -132,7 +144,7 @@ const Net = {
       this._retry = setTimeout(() => this.connect(this.wsChild), 5000);
     };
   },
-  closeWs() { clearTimeout(this._retry); const w = this.ws; this.ws = null; if (w) try { w.close(); } catch (e) {} },
+  closeWs() { this._connectAttempt=null; clearTimeout(this._retry); const w = this.ws; this.ws = null; if (w) try { w.close(); } catch (e) {} },
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
   on(fn) { this.handlers.add(fn); return () => this.handlers.delete(fn); },
 };

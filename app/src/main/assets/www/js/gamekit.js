@@ -186,7 +186,7 @@ const GK = {
         ${explainAnswer ? '<p class="quiz-feedback" aria-live="polite"></p>' : ''}
         ${render ? render(q) : ''}
         ${q.write ? EpisodePlay.draftForm(q.write) : ''}
-        <div class="g-opts" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}">${o.html || esc(o.label)}</button>`).join('')}</div>`;
+        <div class="g-opts ${q.opts.some(o => String(o.label || '').length > 14) ? 'long' : ''} ${(q.cols || cols) > 2 ? 'tight' : ''}" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}">${o.html || esc(o.label)}</button>`).join('')}</div>`;
       const sayButton = $('#say', kit.body);
       if (sayButton) {
         sayButton.onclick = () => speak(q.say);
@@ -203,6 +203,8 @@ const GK = {
         const o = q.opts[+b.dataset.k];
         if (o.ok) {
           locked = true; b.classList.add('ok'); celebrateMascot(kit.el); marks[i] = marks[i] || 'done';
+          Sfx.sparkle(); FX.win(b, marks[i] === 'done' ? 3 : 1);
+          $('.g-q', kit.body)?.classList.add('solved');
           kit.addCoins(marks[i] === 'done' ? 3 : 1);
           const feedback = q.explanation ? 'Correct. '+q.explanation : explainAnswer ? 'Correct! You found the ' + o.label.toLowerCase() + '.'
             : pick(['Correct!', 'Great job!', 'Congratulations!', 'You did it!']);
@@ -210,7 +212,7 @@ const GK = {
           speak(feedback);
           setTimeout(advance, explainAnswer ? 2100 : 750);
         } else {
-          b.classList.add('no'); Sfx.bad(); marks[i] = 'miss'; vibrate(60);
+          b.classList.add('no'); Sfx.bad(); marks[i] = 'miss'; vibrate(60); FX.miss(b);
           $$('.g-progress i', kit.body)[i].className = 'miss';
         }
       });

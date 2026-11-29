@@ -9,6 +9,8 @@ const A = require('./auth');
 const hub = require('./hub');
 const router = require('./router');
 const tts = require('./tts');
+const wsTickets=require('./ws-tickets');
+const {securityEvent,requestId}=require('./security-events');
 const devices = require('./child-devices');
 const { MAX_APK, sendAndroidApk } = require('./android-download');
 require('./routes-core');
@@ -24,6 +26,7 @@ const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 A.bootstrap();
+router.route('POST','/api/ws/ticket',(u,b,req)=>wsTickets.issue(A.tokenOf(req),b.child_id));
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -65,6 +68,8 @@ async function sendFile(req, res, file, mime) {
   });
   if (!st.isFile()) throw new router.HttpError(404, 'File not found.');
   const headers = { 'content-type': mime, 'accept-ranges': 'bytes', 'cache-control': 'private, no-store' };
+  if (mime.startsWith('application/')) headers['content-disposition']='attachment';
+  headers['content-security-policy']="default-src 'none'; sandbox";
   const range = req.headers.range;
   let start = 0, end = st.size - 1;
   if (range) {
@@ -85,6 +90,8 @@ async function sendFile(req, res, file, mime) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const trace=requestId();
+  res.setHeader('X-Request-Id',trace);
   cors(res);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -98,17 +105,18 @@ const server = http.createServer(async (req, res) => {
       const admin = router.userFromReq(req);
       router.role(admin, 'superadmin');
       if (admin.must_change) throw new router.HttpError(403, 'Change your temporary password before continuing.');
+      if ([...url.searchParams].length) throw new router.HttpError(400,'Unsupported upload parameter.');
       const bytes = await readBody(req, MAX_APK);
       return json(res, 200, await router.handle(req, res, bytes, 'APK_UPLOAD'));
     }
     if (url.pathname.startsWith('/api/')) {
-      if (url.pathname === '/api/health') return json(res, 200, { ok: true });
+      if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { ok: true });
 
-      if (url.pathname === '/api/tts/status') return json(res, 200, { enabled: tts.ready() });
+      if (url.pathname === '/api/tts/status' && req.method === 'GET') return json(res, 200, { enabled: tts.ready() });
       if (url.pathname === '/api/tts' && req.method === 'GET') {
         try {
           const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-          const f = await tts.file(url.searchParams.get('text') || '', ip);
+          const f = await tts.file(url.searchParams.get('text') || '', ip, url.searchParams.get('lang') || 'en');
           const st = fs.statSync(f);
           res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': st.size, 'cache-control': 'public, max-age=2592000, immutable' });
           return fs.createReadStream(f).pipe(res);
@@ -124,7 +132,7 @@ const server = http.createServer(async (req, res) => {
         const f = await router.handle(req, res, null, 'FILE');
         return await sendFile(req, res, f.path, f.mime);
       }
-      const raw = ['POST', 'PUT', 'DELETE'].includes(req.method) ? await readBody(req, 30 * 1024 * 1024) : null;
+      const raw = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await readBody(req, 30 * 1024 * 1024) : null;
       let body = {};
       if (raw?.length) {
         try { body = JSON.parse(raw.toString()); } catch { throw new router.HttpError(400, 'Invalid JSON.'); }
@@ -155,8 +163,11 @@ const server = http.createServer(async (req, res) => {
     if (res.destroyed) return;
     if (res.headersSent) return res.destroy();
     if (e instanceof URIError || e.code === 'ERR_INVALID_URL') return json(res, 400, { error: 'Invalid URL.' });
-    if (e instanceof router.HttpError) return json(res, e.code, { error: e.message, access_status: e.accessStatus });
-    console.error(e);
+    if (e instanceof router.HttpError) {
+      if (e.code===403 || e.code===413 || e.code===429) securityEvent('request_denied',{requestId:trace,reason:String(e.code)});
+      return json(res, e.code, { error: e.message, access_status: e.accessStatus });
+    }
+    console.error('[HUGO KID] Request failed:',e.name,typeof e.code==='number'?e.code:'');
     json(res, 500, { error: 'The server could not complete the request.' });
   }
 });
@@ -189,22 +200,28 @@ function disconnectChild(id) {
 server.on('upgrade', (req, sock, head) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname !== '/ws') return sock.destroy();
-  const cid = url.searchParams.get('child');
-  const token = url.searchParams.get('token') || A.tokenOf(req);
-  const identity = () => {
-    const linked = devices.socketChild(token, cid);
-    if (linked) return { user: { id: 'child:' + linked.id }, child: { id: linked.id } };
-    const user = router.userFromReq(req);
-    if (!user || user.must_change || A.accessStatus(user) !== 'active') return null;
-    if (!cid) return { user, child: null };
-    if (user.role !== 'parent') return null;
-    try { return { user, child: router.childFor(user, cid) }; } catch { return null; }
-  };
-  const connection = identity();
-  if (!connection) return sock.destroy();
+  const origin=req.headers.origin;
+  const permitted=new Set(['https://appassets.androidplatform.net']);
+  if (process.env.PUBLIC_APP_URL) {
+    try { permitted.add(new URL(process.env.PUBLIC_APP_URL).origin); } catch {}
+  }
+  const host=req.headers.host;
+  if (host) {
+    permitted.add('https://'+host);
+    if (/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)) permitted.add('http://'+host);
+  }
+  if (origin && !permitted.has(origin)) { securityEvent('ws_origin_denied'); return sock.destroy(); }
+  const record = wsTickets.consume(url.searchParams.get('ticket'));
+  if (!record) {
+    securityEvent('ws_ticket_denied');
+    return sock.destroy();
+  }
+  const identity=()=>wsTickets.identity(record.token,record.childId);
+  const connection=identity();
+  if(!connection) {securityEvent('ws_identity_denied');return sock.destroy();}
 
   hub.attach(req, sock, {
-    ...connection, friendsOf, onDisconnect: disconnectChild,
+    ...connection, friendsOf, onDisconnect: disconnectChild, authorized:()=>!!identity(),
     onMessage: (socket, message) => {
       const current = identity();
       if (!current) return socket.destroy();
@@ -250,10 +267,22 @@ server.on('upgrade', (req, sock, head) => {
         return hub.toChild(to, { t: 'accepted', from: id });
       }
       if (message.t === 'signal' && active) {
+        const {sdp,ice}=message.data || {};
+        const data=sdp && ['offer','answer'].includes(sdp.type) && typeof sdp.sdp==='string' && sdp.sdp.length<=48000
+          ? {sdp:{type:sdp.type,sdp:sdp.sdp}}
+          : ice && typeof ice.candidate==='string' && ice.candidate.length<=4096
+            ? {ice:{candidate:ice.candidate,sdpMid:typeof ice.sdpMid==='string'?ice.sdpMid.slice(0,80):null,sdpMLineIndex:Number.isSafeInteger(ice.sdpMLineIndex)?ice.sdpMLineIndex:null,usernameFragment:typeof ice.usernameFragment==='string'?ice.usernameFragment.slice(0,256):null}} : null;
+        if (!data) return;
         const call = q.get('SELECT media FROM calls WHERE ended IS NULL AND ((a = ? AND b = ?) OR (a = ? AND b = ?)) ORDER BY id DESC LIMIT 1', id, to, to, id);
-        if (call && allows(call.media)) hub.toChild(to, { t: 'signal', from: id, data: message.data });
+        if (call && allows(call.media)) hub.toChild(to, { t: 'signal', from: id, data });
       }
-      if (message.t === 'game') hub.toChild(to, { t: 'game', from: id, name: me.name, data: message.data });
+      if (message.t === 'game') {
+        const {type,seed,group,score,done}=message.data || {};
+        const data=(type==='invite' && (Number.isSafeInteger(seed) || (typeof seed==='string' && seed.length<=30)) && Number.isInteger(group) && group>=0 && group<=2) ? {type,seed,group}
+          : (type==='score' && Number.isInteger(score) && score>=0 && score<=100 && typeof done==='boolean') ? {type,score,done}
+          : ['accept','decline'].includes(type) ? {type} : null;
+        if (data) hub.toChild(to, {t:'game',from:id,name:me.name,data});
+      }
     },
   }, head);
 });

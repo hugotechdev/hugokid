@@ -35,20 +35,27 @@ HK.screens.g_balloons = (el, p) => {
       const b = document.createElement('button');
       const col = COLS[(i + k) % COLS.length];
       b.style.cssText = 'position:absolute;border:0;background:none;padding:0;width:84px;height:118px;cursor:pointer';
-      b.innerHTML = `<svg width="84" height="118" viewBox="0 0 84 118"><defs><radialGradient id="balloon-${k}" cx=".34" cy=".22" r=".83"><stop stop-color="#fff" stop-opacity=".72"/><stop offset=".27" stop-color="${col}"/><stop offset="1" stop-color="${col}"/></radialGradient></defs><path d="M42 4C20 4 6 22 6 42c0 24 22 44 36 46 14-2 36-22 36-46C78 22 64 4 42 4z" fill="url(#balloon-${k})" stroke="#2d2647" stroke-opacity=".32" stroke-width="2"/><path d="M42 88l-5 8h10z" fill="${col}"/><path d="M42 96q-6 10 0 20" stroke="#8A97B2" stroke-width="2" fill="none"/><ellipse cx="28" cy="26" rx="7" ry="11" fill="#fff" opacity=".35"/>
-        <text x="42" y="54" text-anchor="middle" font-family="Outfit,Roboto,sans-serif" font-weight="900" font-size="${String(v).length > 2 ? 24 : 30}" fill="#fff">${v}</text></svg>`;
+      b.innerHTML = `<svg width="84" height="124" viewBox="0 0 84 124" style="overflow:visible"><defs><radialGradient id="balloon-${k}" cx=".32" cy=".26" r=".9"><stop stop-color="#fff" stop-opacity=".85"/><stop offset=".18" stop-color="color-mix(in srgb, ${col} 55%, #fff)"/><stop offset=".55" stop-color="${col}"/><stop offset="1" stop-color="color-mix(in srgb, ${col} 55%, #000)"/></radialGradient></defs>
+        <path d="M42 90q-9 10 2 18t-3 16" stroke="#7d8aa6" stroke-width="1.6" fill="none"/>
+        <path d="M42 4C19 4 5 23 5 44c0 25 22 44 37 46 15-2 37-21 37-46C79 23 65 4 42 4z" fill="url(#balloon-${k})"/>
+        <path d="M42 4C19 4 5 23 5 44c0 25 22 44 37 46 15-2 37-21 37-46C79 23 65 4 42 4z" fill="none" stroke="color-mix(in srgb, ${col} 50%, #000)" stroke-opacity=".35" stroke-width="1.5"/>
+        <path d="M38 89l4 7 4-7z" fill="color-mix(in srgb, ${col} 70%, #000)"/>
+        <ellipse cx="27" cy="24" rx="8" ry="13" fill="#fff" opacity=".55" transform="rotate(-24 27 24)"/><ellipse cx="60" cy="62" rx="4" ry="7" fill="#fff" opacity=".18" transform="rotate(30 60 62)"/>
+        <text x="42" y="56" text-anchor="middle" font-family="Outfit,Roboto,sans-serif" font-weight="900" font-size="${String(v).length > 2 ? 24 : 32}" fill="#fff" stroke="color-mix(in srgb, ${col} 55%, #000)" stroke-width="1.2" paint-order="stroke">${v}</text></svg>`;
       const it = { b, v, x: (W / 4) * k + (W / 4 - 84) / 2, y: H * 0.3 + rnd(Math.max(40, H * 0.6)), sp: 30 + rnd(20) + kit.level * 3, wob: Math.random() * 6 };
       b.onclick = () => {
         if (kit.paused || kit.ended || settled || it.dead) return;
         if (v === ans) {
           settled = true;
           if (!missed) firstTry++;
-          kit.addCoins(missed ? 1 : 3); Sfx.good(); celebrateMascot(el, 'pundamilia'); speak("Correct!");
-          b.style.transition = 'transform .2s, opacity .2s'; b.style.transform += ' scale(1.4)'; b.style.opacity = '0';
+          kit.addCoins(missed ? 1 : 3); Sfx.pop(); Sfx.good(); celebrateMascot(el, 'pundamilia'); speak("Correct!");
+          FX.burstFrom($('svg', b), { n: 24, colors: [col, col, '#fff', '#FFC20E'], dist: 110, size: 12 }); FX.flyCoin(b, missed ? 1 : 3);
+          b.style.transition = 'transform .12s, opacity .12s'; b.style.transform += ' scale(1.5)'; b.style.opacity = '0';
           i++; nextTimer = setTimeout(next, 500);
         } else {
-          missed = true; Sfx.bad(); vibrate(60);
-          b.style.transition = 'opacity .2s'; b.style.opacity = '0'; it.dead = true;
+          missed = true; Sfx.pop(); Sfx.bad(); vibrate(60);
+          FX.burstFrom($('svg', b), { n: 12, colors: [col, '#ffffffaa'], dist: 70, size: 9 });
+          b.style.transition = 'transform .15s, opacity .15s'; b.style.transform += ' scale(1.3)'; b.style.opacity = '0'; it.dead = true;
         }
       };
       if (kit.first && i === 0 && v === ans) {
@@ -88,27 +95,30 @@ HK.screens.g_memory = (el, p) => {
     {k,html:esc(k===0?item.context:item.text+' '+item.context),say:k===0?item.context:item.text+' '+item.context},
     {k,html:esc(item.answer),say:item.answer},
   ]));
-  kit.body.innerHTML=`<div class="g-q">Match each field clue to its answer.</div>
-    <div class="mem-grid curriculum-memory" style="grid-template-columns:repeat(2,1fr)">${cards.map((c,i)=>`<button class="mem-card" data-i="${i}" aria-label="Card ${i+1}">${icon('star',28)}</button>`).join('')}</div>`;
+  const backArt=`<svg viewBox="0 0 60 60" width="46" height="46" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="#ffffff22"/><path d="M30 10l5.6 12.2 13.4 1.4-10 9 2.8 13.2L30 39l-11.8 6.8L21 32.6l-10-9 13.4-1.4z" fill="#FFC20E" stroke="#fff" stroke-width="2"/></svg>`;
+  kit.body.innerHTML=`<div class="g-q mem-q">Match each field clue to its answer.<small id="mem-moves">Moves 0</small></div>
+    <div class="mem-grid curriculum-memory flip-grid" style="grid-template-columns:repeat(2,1fr)">${cards.map((c,i)=>`<button class="mem-card flip" data-i="${i}" aria-label="Card ${i+1}"><span class="face back">${backArt}</span><span class="face front" aria-hidden="true">${c.html}</span></button>`).join('')}</div>`;
   let open = [], moves = 0, done = 0, busy = false;
   $$('.mem-card', el).forEach(b => b.onclick = () => {
     const i = +b.dataset.i, c = cards[i];
     if (busy || c.done || open.includes(i) || kit.ended || kit.paused) return;
-    b.classList.add('open'); b.innerHTML = c.html; b.setAttribute('aria-label',c.say); Sfx.tap();
+    b.classList.add('open'); b.setAttribute('aria-label',c.say); Sfx.flip();
     if (c.say) speak(c.say, c.lang);
     open.push(i);
     if (open.length === 2) {
-      moves++; busy = true;
+      moves++; busy = true; $('#mem-moves', el).textContent = 'Moves ' + moves;
       const [a, d] = open;
       if (cards[a].k === cards[d].k) {
         setTimeout(() => {
-          [a, d].forEach(x => { cards[x].done = true; $$('.mem-card', el)[x].classList.add('done'); });
+          [a, d].forEach(x => { cards[x].done = true; const n = $$('.mem-card', el)[x]; n.classList.add('done'); FX.burstFrom(n, { n: 12, dist: 70 }); });
+          Sfx.sparkle(); FX.flyCoin($$('.mem-card', el)[d], 2);
           kit.addCoins(2); done++; open = []; busy = false;
           if (done === pairsN) { const s = moves <= pairsN + 2 ? 3 : moves <= pairsN * 2 ? 2 : 1; setTimeout(() => kit.finish({ stars: s, text: `Moves: ${moves}` }), 400); }
         }, 350);
       } else {
         setTimeout(() => {
-          [a, d].forEach(x => { const e = $$('.mem-card', el)[x]; e.classList.remove('open'); e.setAttribute('aria-label','Card '+(x+1)); e.innerHTML = icon('star', 28); });
+          [a, d].forEach(x => { const e = $$('.mem-card', el)[x]; FX.shake(e); e.classList.remove('open'); e.setAttribute('aria-label','Card '+(x+1)); });
+          Sfx.flip();
           open = []; busy = false;
         }, 900);
       }
@@ -118,6 +128,21 @@ HK.screens.g_memory = (el, p) => {
 };
 
 /* ===== 4. Robot Route ===== */
+const ROBO_ART = {
+  bot: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rb-b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7FD4FF"/><stop offset="1" stop-color="#1679C9"/></linearGradient><linearGradient id="rb-h" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#E9F3FB"/><stop offset="1" stop-color="#A9BDD0"/></linearGradient></defs>
+    <ellipse cx="32" cy="58" rx="16" ry="4" fill="#0003"/><path d="M32 6v7" stroke="#5E6B80" stroke-width="2.5"/><circle cx="32" cy="5" r="3.4" fill="#F65B4F"/>
+    <rect x="14" y="12" width="36" height="24" rx="10" fill="url(#rb-h)" stroke="#5E6B80" stroke-width="1.5"/><rect x="18" y="16" width="28" height="15" rx="7" fill="#0D2461"/>
+    <circle cx="26" cy="23.5" r="3.6" fill="#7BE0FF"/><circle cx="38" cy="23.5" r="3.6" fill="#7BE0FF"/><circle cx="27" cy="22.5" r="1.2" fill="#fff"/><circle cx="39" cy="22.5" r="1.2" fill="#fff"/>
+    <rect x="17" y="37" width="30" height="16" rx="7" fill="url(#rb-b)" stroke="#0F5E9E" stroke-width="1.5"/><circle cx="32" cy="45" r="4" fill="#FFC20E" stroke="#B97A00" stroke-width="1.2"/>
+    <path d="M17 42h-5M47 42h5" stroke="#5E6B80" stroke-width="4" stroke-linecap="round"/><rect x="19" y="52" width="9" height="5" rx="2" fill="#2B3550"/><rect x="36" y="52" width="9" height="5" rx="2" fill="#2B3550"/></svg>`,
+  chest: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ch-w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#C98A4B"/><stop offset="1" stop-color="#7A4A22"/></linearGradient></defs>
+    <ellipse cx="32" cy="56" rx="22" ry="4" fill="#0003"/><rect x="10" y="30" width="44" height="24" rx="4" fill="url(#ch-w)" stroke="#5A3414" stroke-width="1.5"/>
+    <path class="lid" d="M10 30c0-12 10-16 22-16s22 4 22 16z" fill="#B57638" stroke="#5A3414" stroke-width="1.5"/>
+    <path d="M10 30h44M21 14.6V54M43 14.6V54" stroke="#E8B23A" stroke-width="3"/><rect x="28" y="28" width="8" height="10" rx="2" fill="#FFD23F" stroke="#B97A00" stroke-width="1.2"/><circle cx="32" cy="33" r="1.4" fill="#5A3414"/></svg>`,
+  rock: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="rk" cx=".35" cy=".3" r=".8"><stop stop-color="#DAD4C8"/><stop offset=".6" stop-color="#8E887C"/><stop offset="1" stop-color="#4E4A43"/></radialGradient></defs>
+    <ellipse cx="32" cy="54" rx="24" ry="5" fill="#0003"/><path d="M8 52c-2-14 6-26 18-30 8-10 22-6 26 4 8 6 8 18 4 26z" fill="url(#rk)"/><path d="M30 24l4 10-3 8" stroke="#4E4A4366" stroke-width="2" fill="none"/>
+    <path d="M14 52c2-5 6-6 9-4M44 50c3-4 7-3 8 0" stroke="#6E9A3C" stroke-width="3" stroke-linecap="round" fill="none"/></svg>`,
+};
 HK.screens.g_robot = (el, p) => {
   const kit = GK.frame(el, 'robot', { level: p.level });
   const N = [4, 5, 6][kit.g];
@@ -148,44 +173,59 @@ HK.screens.g_robot = (el, p) => {
     best = bfs();
     if (best >= Math.min(N + kit.level / 2, N * 2 - 2)) break;
   }
-  if (best < 1) { walls = new Set(); start = [0, 0]; goal = [N-1, N-1]; best = 2 * (N-1); }
-  let bot = start.slice(), prog = [], running = false;
+  if (best < 1) { walls = new Set(); start = [0, 0]; goal = [N - 1, N - 1]; best = 2 * (N - 1); }
+  let bot = start.slice(), prog = [], running = false, facing = 1;
+  const trail = new Set([start.join()]);
   const step = kit.g === 0; // wadogo: kila mshale unasogeza papo hapo
   const maxCmd = kit.g === 2 ? best + 2 : 30;
 
-  const draw = () => {
-    const cells = [];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const k = x + ',' + y;
-      const isBot = bot[0] === x && bot[1] === y, isGoal = goal[0] === x && goal[1] === y;
-      cells.push(`<div class="${walls.has(k) ? 'wall' : isBot ? 'bot' : isGoal ? 'goal' : ''}">${isBot ? icon('robot', 26) : isGoal ? icon('gift', 26) : ''}</div>`);
-    }
-    $('#grid', el).innerHTML = cells.join('');
-    if (!step) $('#cmds', el).innerHTML = prog.length ? prog.map(d => `<span class="cmd">${arrowSvg(d, 20)}</span>`).join('') : `<span class="muted" style="font-weight:800">Panga mishale, kisha bonyeza Endesha${kit.g === 2 ? ' (hadi ' + maxCmd + ')' : ''}</span>`;
-  };
-  const size = Math.min(window.innerWidth - 40, 360);
+  const size = Math.min(window.innerWidth - 32, 380);
   kit.body.innerHTML = `
-    <div class="g-q" style="font-size:17px;min-height:56px">${step ? "Take the robot to the prize" : "Write the robot's path to the prize"}</div>
-    <div class="robot-grid" id="grid" style="width:${size}px;grid-template-columns:repeat(${N},1fr)"></div>
-    ${step ? '' : '<div class="cmd-row" id="cmds"></div>'}
-    <div class="arrows">${['left', 'up', 'down', 'right'].map(d => `<button class="icon-btn" data-d="${d}">${arrowSvg(d, 30)}</button>`).join('')}</div>
-    ${step ? '' : `<div class="btn-row" style="padding:0 16px 16px"><button class="btn ghost" id="undo">${icon('undo', 20)}</button><button class="btn ghost" id="clr">${icon('trash', 20)}</button><button class="btn" id="run" style="flex:2">${icon('play', 20)} Endesha</button></div>`}`;
-  speak(step ? "Take the robot to the prize" : "Arrange the arrows to take the robot to the prize");
-
+    <div class="g-q robo-q" style="font-size:17px;min-height:56px">${step ? "Take the robot to the treasure" : "Write the robot's path to the treasure"}</div>
+    <div class="robo-board" id="grid" style="width:${size}px;--n:${N}">
+      ${Array.from({ length: N * N }, (_, i) => { const x = i % N, y = Math.floor(i / N), k = x + ',' + y; return `<div class="robo-tile ${(x + y) % 2 ? 'alt' : ''} ${walls.has(k) ? 'wall' : ''}" data-k="${k}">${walls.has(k) ? ROBO_ART.rock : goal[0] === x && goal[1] === y ? `<span class="robo-chest">${ROBO_ART.chest}</span>` : ''}</div>`; }).join('')}
+      <div class="robo-bot" id="bot">${ROBO_ART.bot}</div>
+    </div>
+    ${step ? '' : '<div class="cmd-row robo-cmds" id="cmds"></div>'}
+    <div class="arrows robo-arrows">${['left', 'up', 'down', 'right'].map(d => `<button class="icon-btn" data-d="${d}" aria-label="${d}">${arrowSvg(d, 30)}</button>`).join('')}</div>
+    ${step ? '' : `<div class="btn-row" style="padding:0 16px 16px"><button class="btn ghost" id="undo" aria-label="Undo">${icon('undo', 20)}</button><button class="btn ghost" id="clr" aria-label="Clear">${icon('trash', 20)}</button><button class="btn" id="run" style="flex:2">${icon('play', 20)} Run</button></div>`}`;
+  speak(step ? "Take the robot to the treasure" : "Arrange the arrows to take the robot to the treasure");
+  const botEl = $('#bot', el);
+  const place = () => {
+    botEl.style.transform = `translate(${bot[0] * 100}%, ${bot[1] * 100}%)`;
+    $('svg', botEl).style.transform = `scaleX(${facing})`;
+    $$('.robo-tile', el).forEach(t => t.classList.toggle('trail', trail.has(t.dataset.k) && !t.classList.contains('wall')));
+  };
+  const draw = () => {
+    place();
+    if (!step) $('#cmds', el).innerHTML = prog.length ? prog.map(d => `<span class="cmd">${arrowSvg(d, 20)}</span>`).join('') : `<span class="muted" style="font-weight:800">Arrange the arrows, then tap Run${kit.g === 2 ? ' (up to ' + maxCmd + ')' : ''}</span>`;
+  };
+  const bump = d => {
+    const [dx, dy] = DIRS[d];
+    botEl.animate([{ translate: '0 0' }, { translate: `${dx * 14}px ${dy * 14}px` }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+    Sfx.thud(); vibrate(50);
+  };
   const moveBot = d => {
     const [dx, dy] = DIRS[d]; const nx = bot[0] + dx, ny = bot[1] + dy;
-    if (nx < 0 || ny < 0 || nx >= N || ny >= N || walls.has(nx + ',' + ny)) return false;
-    bot = [nx, ny]; return true;
+    if (dx) facing = dx;
+    if (nx < 0 || ny < 0 || nx >= N || ny >= N || walls.has(nx + ',' + ny)) { place(); return false; }
+    bot = [nx, ny]; trail.add(bot.join()); return true;
+  };
+  const arrive = () => {
+    const chest = $('.robo-chest', el);
+    chest?.classList.add('open'); Sfx.cheer();
+    FX.burstFrom(chest, { n: 34, colors: ['#FFD23F', '#FFC20E', '#fff', '#7BE0FF'], dist: 130 });
+    FX.flyCoin(chest, 5);
   };
   let stepMoves = 0;
   $$('[data-d]', el).forEach(b => b.onclick = () => {
     if (running || kit.ended || kit.paused) return;
     const d = b.dataset.d;
     if (step) {
-      if (!moveBot(d)) { Sfx.bad(); vibrate(50); return; }
-      Sfx.tap(); stepMoves++; draw();
-      if (bot[0]!==goal[0] || bot[1]!==goal[1]) kit.curriculumProgress(stepMoves/Math.max(2,best));
-      if (bot[0] === goal[0] && bot[1] === goal[1]) { kit.addCoins(5); kit.finish({ stars: stepMoves <= best + 1 ? 3 : stepMoves <= best + 4 ? 2 : 1, text: `Hatua ${stepMoves}` }); }
+      if (!moveBot(d)) { bump(d); return; }
+      Sfx.step(); stepMoves++; draw();
+      if (bot[0] !== goal[0] || bot[1] !== goal[1]) kit.curriculumProgress(stepMoves / Math.max(2, best));
+      if (bot[0] === goal[0] && bot[1] === goal[1]) { arrive(); kit.addCoins(5); setTimeout(() => kit.finish({ stars: stepMoves <= best + 1 ? 3 : stepMoves <= best + 4 ? 2 : 1, text: `Steps ${stepMoves}` }), 700); }
       return;
     }
     if (prog.length >= maxCmd) { toast("You reached the maximum number of arrows"); return; }
@@ -196,26 +236,27 @@ HK.screens.g_robot = (el, p) => {
     $('#clr', el).onclick = () => { prog = []; draw(); };
     $('#run', el).onclick = async () => {
       if (running || kit.paused || !prog.length) return;
-      running = true; bot = start.slice(); draw();
+      running = true; bot = start.slice(); facing = 1; trail.clear(); trail.add(start.join()); draw();
       const chips = $$('#cmds .cmd', el);
       for (let k = 0; k < prog.length; k++) {
-        await new Promise(r => setTimeout(r, 380));
+        await new Promise(r => setTimeout(r, 420));
         if (kit.ended) return;
         chips[k] && chips[k].classList.add('run');
-        if (!moveBot(prog[k])) { Sfx.crash(); toast("Ouch! The robot crashed"); speak("The robot crashed. Try again"); break; }
+        if (!moveBot(prog[k])) { bump(prog[k]); toast("Ouch! The robot bumped into something"); speak("The robot crashed. Try again"); break; }
         if (kit.ended) return;
-        Sfx.tap(); draw();
-        if (bot[0]!==goal[0] || bot[1]!==goal[1]) await kit.curriculumProgress((k+1)/Math.max(2,best));
+        Sfx.step(); place();
+        if (bot[0] !== goal[0] || bot[1] !== goal[1]) await kit.curriculumProgress((k + 1) / Math.max(2, best));
         if (kit.ended) return;
         $$('#cmds .cmd', el).forEach((c, j) => j <= k && c.classList.add('run'));
         if (bot[0] === goal[0] && bot[1] === goal[1]) {
-          kit.addCoins(5);
-          return kit.finish({ stars: prog.length <= best ? 3 : prog.length <= best + 3 ? 2 : 1, text: `Mishale ${prog.length}` });
+          arrive(); kit.addCoins(5);
+          await new Promise(r => setTimeout(r, 700));
+          return kit.finish({ stars: prog.length <= best ? 3 : prog.length <= best + 3 ? 2 : 1, text: `Arrows ${prog.length}` });
         }
       }
-      await new Promise(r => setTimeout(r, 500));
+      await new Promise(r => setTimeout(r, 600));
       if (!(bot[0] === goal[0] && bot[1] === goal[1])) { toast("You're not there yet. Fix the path"); }
-      bot = start.slice(); running = false; draw();
+      bot = start.slice(); facing = 1; trail.clear(); trail.add(start.join()); running = false; draw();
     };
   }
   draw();
@@ -273,16 +314,27 @@ HK.screens.g_market = (el, p) => {
       let got = 0;
       kit.body.innerHTML = `<div class="g-progress">${Array.from({ length: total }, (_, k) => `<i class="${k < round - 1 ? 'done' : ''}"></i>`).join('')}</div>
         <div class="g-q want-q"><div class="want-big">${fruitPic(f, 64)}<b>&times; ${n}</b></div><span>Order: ${n} × ${esc(T(f[0]))}</span>${picRow(f, n, 26)}</div>
-        <div class="card" style="margin:0 16px 12px;text-align:center;min-height:96px"><div class="muted" style="font-weight:900;margin-bottom:6px">Basket</div><div id="bk2" style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center"></div></div>
+        <div class="market-basket"><div id="bk2"></div><svg class="basket-front" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="weave" width="18" height="14" patternUnits="userSpaceOnUse"><rect width="18" height="14" fill="#C68A45"/><path d="M0 7h18M9 0v14" stroke="#8A5A2B" stroke-width="2.4"/><path d="M0 3.5h9M9 10.5h9" stroke="#E0A964" stroke-width="2"/></pattern></defs><path d="M6 8h288l-22 58H28z" fill="url(#weave)" stroke="#6B3E1A" stroke-width="3"/><path d="M2 4h296v10H2z" fill="#8A5A2B" rx="5"/></svg><span class="basket-label">Basket</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:6px 16px">${Array.from({ length: 8 }, () => `<button class="ing fr" style="width:72px">${fruitPic(f, 46)}</button>`).join('')}</div>
         <div class="btn-row" style="padding:14px 16px"><button class="btn ghost" id="rs">${icon('repeat', 20)} Reset</button><button class="btn" id="give" style="flex:2">${icon('check', 20)} Give to customer</button></div>`;
       speak('The customer wants ' + n + '. Choose the correct number of ' + T(f[0]).toLowerCase() + '.');
-      $$('.fr', el).forEach(b => b.onclick = () => { if (got >= 9) return; got++; Sfx.tap(); speak(String(got)); $('#bk2', el).innerHTML += fruitPic(f, 30); b.style.visibility = 'hidden'; });
+      $$('.fr', el).forEach(b => b.onclick = () => {
+        if (got >= 9) return; got++; Sfx.tap(); speak(String(got));
+        const basket = $('#bk2', el), a = b.getBoundingClientRect(), t = basket.getBoundingClientRect(), box = el.getBoundingClientRect();
+        if (!FX.reduced()) {
+          const c = document.createElement('span'); c.className = 'fly-ing'; c.innerHTML = fruitPic(f, 46);
+          c.style.cssText = `left:${a.left - box.left + a.width / 2 - 23}px;top:${a.top - box.top + 6}px`; el.appendChild(c);
+          c.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${(t.left + t.width / 2 - a.left - a.width / 2) * 0.5}px,${(t.top - a.top) * 0.5 - 60}px) scale(1.1)`, offset: .5 }, { transform: `translate(${t.left + t.width / 2 - a.left - a.width / 2}px,${t.top + 10 - a.top}px) scale(.65)` }], { duration: 420, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+          setTimeout(() => c.remove(), 430);
+        }
+        setTimeout(() => { basket.insertAdjacentHTML('beforeend', `<span class="in-basket">${fruitPic(f, 34)}</span>`); }, FX.reduced() ? 0 : 400);
+        b.style.visibility = 'hidden';
+      });
       $('#rs', el).onclick = () => { if (!settled) { round--; next(); } };
       $('#give', el).onclick = () => {
         if (settled || kit.paused) return;
-        if (got === n) { settled = true; good++; kit.addCoins(3); Sfx.good(); speak("Thank you! The customer is happy"); setTimeout(next, 700); }
-        else { Sfx.bad(); speak(got < n ? 'Add more' : 'You added too many'); toast(got < n ? 'Add more' : 'You added too many'); }
+        if (got === n) { settled = true; good++; kit.addCoins(3); Sfx.good(); FX.win($('.market-basket', el), 3); speak("Thank you! The customer is happy"); setTimeout(next, 900); }
+        else { Sfx.bad(); FX.shake($('.market-basket', el)); speak(got < n ? 'Add more' : 'You added too many'); toast(got < n ? 'Add more' : 'You added too many'); }
       };
       return;
     }
@@ -293,16 +345,19 @@ HK.screens.g_market = (el, p) => {
     let sum = 0;
     kit.body.innerHTML = `<div class="g-progress">${Array.from({ length: total }, (_, k) => `<i class="${k < round - 1 ? 'done' : ''}"></i>`).join('')}</div>
       <div class="g-q" style="font-size:18px;line-height:1.4">Price: TSh ${price}. Paid: TSh ${paid}.<br>Give them their change.</div>
-      <div class="card" style="margin:0 16px 12px;text-align:center"><div class="muted" style="font-weight:900">Change you give</div><div style="font-size:40px;font-weight:900" id="sum">0/=</div></div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:6px 16px">${NOTES.map(([v, c, coin]) => `<button class="money ${coin ? 'coin' : ''}" data-v="${v}" style="background:${c};color:#fff">${v}</button>`).join('')}</div>
+      <div class="till"><div class="till-screen"><small>Change you give</small><b id="sum">0/=</b></div><div class="till-tray" id="tray"></div></div>
+      <div class="money-row">${NOTES.map(([v, c, coin]) => `<button class="money ${coin ? 'coin' : 'note'}" data-v="${v}" style="--m:${c}"><span>${v}</span></button>`).join('')}</div>
       <div class="btn-row" style="padding:16px"><button class="btn ghost" id="rs">${icon('repeat', 20)} Reset</button><button class="btn" id="give" style="flex:2">${icon('check', 20)} Give change</button></div>`;
     speak(`The price is TSh ${price}. The customer paid TSh ${paid}. Give the correct change.`);
-    $$('.money', el).forEach(b => b.onclick = () => { sum += +b.dataset.v; Sfx.coin(); $('#sum', el).textContent = sum + '/='; });
-    $('#rs', el).onclick = () => { if (settled) return; sum = 0; $('#sum', el).textContent = '0/='; };
+    $$('.money', el).forEach(b => b.onclick = () => {
+      sum += +b.dataset.v; Sfx.coin(); $('#sum', el).textContent = sum + '/='; FX.pop($('#sum', el), 1.1);
+      const chip = b.cloneNode(true); chip.className += ' in-tray'; chip.disabled = true; chip.style.rotate = (Math.random() * 16 - 8) + 'deg'; $('#tray', el).appendChild(chip);
+    });
+    $('#rs', el).onclick = () => { if (settled) return; sum = 0; $('#sum', el).textContent = '0/='; $('#tray', el).innerHTML = ''; };
     $('#give', el).onclick = () => {
       if (settled || kit.paused) return;
-      if (sum === change) { settled = true; good++; kit.addCoins(4); Sfx.good(); speak('Correct! The change is ' + change); setTimeout(next, 800); }
-      else { Sfx.bad(); toast(sum < change ? 'Not enough change' : 'Too much change'); }
+      if (sum === change) { settled = true; good++; kit.addCoins(4); Sfx.good(); FX.win($('.till', el), 4); speak('Correct! The change is ' + change); setTimeout(next, 900); }
+      else { Sfx.bad(); FX.shake($('.till', el)); toast(sum < change ? 'Not enough change' : 'Too much change'); }
     };
   };
   next();
@@ -323,37 +378,70 @@ const SHAPES = [
 ];
 const SHAPE_COLS = ['#F65B4F', '#1EA7F0', '#FFC20E', '#0FB394', '#7B61FF', '#FF8A3D', '#E0476B', '#14B8C9', '#0D2461'];
 const shapeSvg = (sh, fill, s = 54, stroke) => `<svg width="${s}" height="${s}" viewBox="0 0 60 60"><g fill="${fill}" ${stroke ? `stroke="${stroke}" stroke-width="3" stroke-dasharray="5 4"` : ''}>${sh[1]}</g></svg>`;
+let shape3dId = 0;
+/* A shape with light from the top left, so it reads as a solid block. */
+const shape3d = (sh, col, s = 54) => {
+  const id = 'sh3-' + (++shape3dId);
+  return `<svg width="${s}" height="${s}" viewBox="0 0 60 60" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="color-mix(in srgb, ${col} 55%, #fff)"/><stop offset=".45" stop-color="${col}"/><stop offset="1" stop-color="color-mix(in srgb, ${col} 65%, #000)"/></linearGradient></defs>
+    <g transform="translate(0 2.5)" fill="color-mix(in srgb, ${col} 55%, #000)" opacity=".85">${sh[1]}</g><g fill="url(#${id})" stroke="#ffffff70" stroke-width="1.5">${sh[1]}</g></svg>`;
+};
 HK.screens.g_shapes = (el, p) => {
   const kit = GK.frame(el, 'shapes', { level: p.level });
   if (kit.episode.difficulty >= 3) {
-    kit.episode.direct=true;
+    kit.episode.direct = true;
     EpisodePlay.quiz(kit);
-    return ()=>kit.cleanup();
+    return () => kit.cleanup();
   }
   const n = kit.g === 0 ? Math.min(3 + Math.floor(kit.level / 3), 5) : Math.min(5 + Math.floor(kit.level / 3), 9);
   const set = shuffle(SHAPES.slice()).slice(0, n);
   const cols = set.map((_, k) => SHAPE_COLS[k % SHAPE_COLS.length]);
   const tray = shuffle(set.map((s, k) => k));
   let sel = null, placed = 0, misses = 0;
-  kit.body.innerHTML = `<div class="g-q" style="font-size:18px">Put each shape in its place</div>
-    <div class="shape-slots">${set.map((s, k) => `<div class="shape-slot" data-k="${k}">${shapeSvg(s, '#EEF2F9', 60, '#B5C1D6')}</div>`).join('')}</div>
-    <div class="shape-tray">${tray.map(k => `<button class="shape-pc" data-k="${k}">${shapeSvg(set[k], cols[k], 52)}</button>`).join('')}</div>`;
-  speak("Choose a shape, then put it in its place");
-  $$('.shape-pc', el).forEach(b => b.onclick = () => {
-    $$('.shape-pc', el).forEach(x => x.classList.remove('sel'));
-    b.classList.add('sel'); sel = +b.dataset.k; Sfx.tap(); speak(set[sel][0]);
+  kit.body.innerHTML = `<div class="g-q shape-q" style="font-size:18px">Drag each shape into its place</div>
+    <div class="shape-board">${set.map((s, k) => `<div class="shape-hole" data-k="${k}" aria-label="${esc(s[0])} space"><svg width="62" height="62" viewBox="0 0 60 60" aria-hidden="true"><g fill="#6B4423" opacity=".55">${s[1]}</g><g fill="none" stroke="#3d2207" stroke-opacity=".35" stroke-width="2">${s[1]}</g></svg></div>`).join('')}</div>
+    <div class="shape-tray shape-tray-3d">${tray.map(k => `<button class="shape-pc shape-block" data-k="${k}" aria-label="${esc(set[k][0])}">${shape3d(set[k], cols[k], 56)}</button>`).join('')}</div>`;
+  speak("Drag each shape into its place");
+  const tryPlace = (k, hole) => {
+    if (kit.paused || kit.ended || !hole || hole.classList.contains('filled')) return false;
+    if (+hole.dataset.k === k) {
+      hole.classList.add('filled'); hole.innerHTML = shape3d(set[k], cols[k], 62);
+      $(`.shape-pc[data-k="${k}"]`, el)?.remove(); sel = null; placed++;
+      Sfx.build(); FX.burstFrom(hole, { n: 14, colors: [cols[k], '#fff', '#FFC20E'], dist: 60 }); FX.flyCoin(hole, 2);
+      kit.addCoins(2); speak(set[k][0]);
+      if (placed < n) kit.curriculumProgress(placed / n);
+      if (placed === n) { Sfx.cheer(); setTimeout(() => kit.finish({ stars: misses === 0 ? 3 : misses <= 2 ? 2 : 1, text: `Mistakes: ${misses}` }), 500); }
+      return true;
+    }
+    misses++; Sfx.bad(); vibrate(50); FX.shake(hole); speak("No, try another");
+    return false;
+  };
+  $$('.shape-pc', el).forEach(b => {
+    const k = +b.dataset.k;
+    b.onclick = () => { $$('.shape-pc', el).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = k; Sfx.tap(); speak(set[k][0]); };
+    b.onpointerdown = e => {
+      if (kit.paused || kit.ended) return;
+      const r = b.getBoundingClientRect(), box = el.getBoundingClientRect();
+      let ghost = null, moved = false;
+      const move = ev => {
+        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 8) return;
+        if (!ghost) { moved = true; ghost = document.createElement('div'); ghost.className = 'shape-ghost'; ghost.innerHTML = shape3d(set[k], cols[k], 70); el.appendChild(ghost); b.classList.add('dragging'); Sfx.tap(); }
+        ghost.style.transform = `translate(${ev.clientX - box.left - 35}px, ${ev.clientY - box.top - 35}px) scale(1.12)`;
+        $$('.shape-hole', el).forEach(h => h.classList.toggle('hover', h === document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.shape-hole')));
+      };
+      const up = ev => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        $$('.shape-hole', el).forEach(h => h.classList.remove('hover'));
+        if (!ghost) return;
+        ghost.remove(); b.classList.remove('dragging');
+        const hole = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.shape-hole');
+        if (hole) tryPlace(k, hole);
+        b.onclick = null; setTimeout(() => { if (b.isConnected) b.onclick = () => { $$('.shape-pc', el).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = k; Sfx.tap(); speak(set[k][0]); }; }, 0);
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      void r;
+    };
   });
-  $$('.shape-slot', el).forEach(s => s.onclick = () => {
-    if (kit.paused || sel == null || s.classList.contains('filled')) return;
-    const k = +s.dataset.k;
-    if (k === sel) {
-      s.classList.add('filled'); s.innerHTML = shapeSvg(set[k], cols[k], 60);
-      $(`.shape-pc[data-k="${k}"]`, el).remove(); sel = null; placed++;
-      kit.addCoins(2); Sfx.good();
-      if (placed < n) kit.curriculumProgress(placed/n);
-      if (placed === n) kit.finish({ stars: misses === 0 ? 3 : misses <= 2 ? 2 : 1, text: `Mistakes: ${misses}` });
-    } else { misses++; Sfx.bad(); vibrate(50); speak("No, try another"); }
-  });
+  $$('.shape-hole', el).forEach(h => h.onclick = () => { if (sel != null) tryPlace(sel, h); });
   return () => kit.cleanup();
 };
 
@@ -393,14 +481,20 @@ HK.screens.g_speak = (el, p) => {
     }
     const item=tasks[step];
     const choices=item.choices?shuffle(item.choices.slice()):[];
+    let opening=false;
     const advance=()=>{
-      if (kit.paused || kit.ended) return;
+      if (kit.paused || kit.ended || opening) return;
+      opening=true;
       stop();
       if (!missed && item.format!=='writing') independent++;
       kit.addCoins(missed?1:3);
-      step++; missed=false; attempts=0; draw();
+      const door=$('.door-frame',el);
+      door?.classList.add('open'); Sfx.sparkle(); Sfx.whoosh();
+      FX.burstFrom(door,{n:26,colors:['#FFE27A','#FFC20E','#fff'],dist:120}); FX.flyCoin(door,missed?1:3);
+      setTimeout(()=>{ step++; missed=false; attempts=0; draw(); }, FX.reduced()?200:900);
     };
-    kit.body.innerHTML=`<div class="card episode-door"><span class="chip-tag">Door ${step+1} of ${tasks.length}</span>
+    const doorArt=`<div class="door-frame" aria-hidden="true"><div class="door-light">${icon('star',34)}</div><div class="door-leaf"><i class="knob"></i><span class="door-lock">${icon('lock',22)}</span></div></div>`;
+    kit.body.innerHTML=`${doorArt}<div class="card episode-door"><span class="chip-tag">Door ${step+1} of ${tasks.length}</span>
       <div class="episode-kicker">${icon('lock',28)} ${esc(kit.episode.topic)}</div>
       <p>${esc(item.context || '')}</p><h2>${esc(item.text)}</h2>
       <button class="btn small ghost" id="hear">Listen to clue</button>
@@ -412,8 +506,8 @@ HK.screens.g_speak = (el, p) => {
     const feedback=$('#heard',el);
     $$('.word-opt',el).forEach(btn=>btn.onclick=()=>{
       if (kit.paused || kit.ended) return;
-      if (choices[+btn.dataset.k]===item.answer) advance();
-      else { missed=true; btn.disabled=true; feedback.textContent='Try another answer.'; }
+      if (choices[+btn.dataset.k]===item.answer) { btn.classList.add('ok'); advance(); }
+      else { missed=true; btn.disabled=true; Sfx.bad(); FX.shake(btn); FX.shake($('.door-leaf',el)); feedback.textContent='Try another answer.'; }
     });
     const mic=$('#mic',el);
     if (!mic) return;

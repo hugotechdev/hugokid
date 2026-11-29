@@ -42,6 +42,7 @@ HK.screens.acctAuth = (el, p) => {
         ${tab === 'login' ? `
           <label class="label">Phone or email</label><input class="field" id="login" autocomplete="username" placeholder="07xx xxx xxx">
           <label class="label">Password</label><input class="field" id="pass" type="password" autocomplete="current-password">
+          <label class="label" for="otp">Authenticator code (administrators)</label><input class="field" id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
           <div style="height:18px"></div><button class="btn block" id="go">${icon('key', 20)} Sign in</button>
           <button class="btn small ghost" id="forgot-password" style="margin-top:14px">Forgot password?</button>
           <button class="btn block ghost" id="link-device" style="margin-top:14px">Use a child link code</button>`
@@ -59,7 +60,7 @@ HK.screens.acctAuth = (el, p) => {
           <label class="label">Password (6+ characters)</label><input class="field" id="pass" type="password" autocomplete="new-password">
           <label class="card row" style="cursor:pointer;gap:12px;align-items:flex-start;margin-top:16px">
             <input type="checkbox" id="ok" style="width:22px;height:22px;flex:none;accent-color:var(--teal)">
-            <span style="font-weight:600;font-size:13px">Nimesoma na ninakubali <a href="#" id="tlink" style="color:var(--blue)">Terms and Privacy Policy</a>.</span></label>
+            <span style="font-weight:600;font-size:13px">I have read and agree to the <a href="#" id="tlink" style="color:var(--blue)">Terms and Privacy Policy</a>.</span></label>
           <p class="muted">Keep the password you choose here. You’ll use it to sign in after approval.</p>
           <button class="btn block" id="go">${icon('check', 20)} Continue registration</button><button class="link-btn" id="sign-in-instead">Already registered? Sign in</button>`}
 
@@ -81,7 +82,7 @@ HK.screens.acctAuth = (el, p) => {
     try {
       let r;
       if (tab === 'login') {
-        r = await Net.post('/api/login', { login: $('#login', el).value, password: $('#pass', el).value });
+        r = await Net.post('/api/login', { login: $('#login', el).value, password: $('#pass', el).value, otp: $('#otp',el).value.trim() });
       } else {
         if (!$('#ok', el).checked) throw new Error("Accept the terms first");
         const k = $('#registration-kind', el).value;
@@ -90,6 +91,7 @@ HK.screens.acctAuth = (el, p) => {
         });
       }
       if (!el.isConnected) return;
+      if (r.mfa_setup) return HK.go('mfaSetup', { setup: r.setup, key: r.key, account: r.account });
       Net.acceptSession(r.token, r.user);
       HK.parentEntryToken = r.user.role === 'parent' ? r.token : null;
       Sfx.good();
@@ -281,3 +283,43 @@ function bindLockedDeviceControls(el) {
     ],
   });
 }
+
+/* Admin anawasha uthibitisho wa hatua mbili (MFA) mwenyewe mara ya kwanza */
+HK.screens.mfaSetup = (el, p) => {
+  const key = String(p.key || '');
+  const uri = 'otpauth://totp/' + encodeURIComponent('HUGO KID:' + (p.account || 'admin')) + '?secret=' + key + '&issuer=' + encodeURIComponent('HUGO KID');
+  el.innerHTML = `
+    <div class="topbar"><h1>Secure your admin account</h1></div>
+    <div class="scroll" style="max-width:560px;margin:0 auto">
+      <div class="card">
+        <p>Administrator accounts need a second step at sign-in. Set it up once on your phone.</p>
+        <ol style="margin:12px 0 0;padding-left:20px;text-align:left;line-height:1.6">
+          <li>Install <b>Google Authenticator</b> or <b>Microsoft Authenticator</b>.</li>
+          <li>Tap <b>Add account → Enter a setup key</b>, and enter the key below (time based).</li>
+          <li>Type the 6-digit code that the app shows.</li>
+        </ol>
+      </div>
+      <div class="card" style="text-align:center">
+        <div class="label" style="margin-top:0">Setup key</div>
+        <div class="notr" id="mfa-key" style="font:600 20px/1.5 monospace;letter-spacing:1px;word-break:break-all;user-select:all">${esc(key.replace(/(.{4})/g, '$1 ').trim())}</div>
+        <div class="btn-row" style="justify-content:center;margin-top:10px">
+          <button class="btn small ghost" id="mfa-copy">Copy key</button>
+          <a class="btn small ghost" href="${esc(uri)}">Open in authenticator</a>
+        </div>
+      </div>
+      <label class="label" for="mfa-code">6-digit code</label>
+      <input class="field" id="mfa-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+      <button class="btn block" id="mfa-go" style="margin-top:14px">${icon('check', 20)} Confirm and sign in</button>
+      <p class="muted" style="font-size:13px;margin-top:12px">Keep this phone safe. From now on, you will enter a new code from the authenticator each time you sign in.</p>
+    </div>`;
+  $('#mfa-copy', el).onclick = () => { try { navigator.clipboard.writeText(key); toast('Key copied'); } catch (e) { toast(key); } };
+  $('#mfa-go', el).onclick = async () => {
+    const b = $('#mfa-go', el); b.disabled = true;
+    try {
+      const r = await Net.post('/api/login/mfa-setup', { setup: p.setup, otp: $('#mfa-code', el).value.trim() });
+      Net.acceptSession(r.token, r.user);
+      Sfx.good();
+      routeByRole();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  };
+};

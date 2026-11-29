@@ -11,13 +11,27 @@ android {
         applicationId "tz.co.hugotech.hugokid"
         minSdk 26
         targetSdk 34
-        versionCode 42
-        versionName "2.9.1"
+        versionCode 47
+        versionName "2.9.6"
+    }
+
+    /* Ufunguo wa kudumu wa kusaini (kutoka GitHub Secrets). Bila huo, APK ya debug inajengwa. */
+    signingConfigs {
+        release {
+            def ks = System.getenv('HK_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('HK_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HK_KEY_ALIAS')
+                keyPassword System.getenv('HK_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (System.getenv('HK_KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }
     compileOptions {

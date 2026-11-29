@@ -1,3 +1,5 @@
+const mfa=require('./mfa');
+const {securityEvent}=require('./security-events');
 
 const { db, q } = require('./db');
 const A = require('./auth');
@@ -66,15 +68,44 @@ route('POST', '/api/login', (u, b) => {
   const login = b.login.replace(/\s+/g, '').toLowerCase();
   const t = tries.get(login) || { n: 0, at: Date.now() };
   if (Date.now() - t.at > loginWindow) { t.n = 0; t.at = Date.now(); }
-  if (t.n >= 8) fail(429, 'Too many sign-in attempts. Try again in 15 minutes.');
+  if (t.n >= 8) {
+    securityEvent('login_rate_limited',{severity:'alert'});
+    fail(429,'Too many sign-in attempts. Try again in 15 minutes.');
+  }
   const user = q.get('SELECT * FROM users WHERE phone = ? OR lower(email) = ?', login, login);
   if (!user || !A.checkPass(b.password, user.pass)) {
     if (!tries.has(login) && tries.size >= 5000) tries.delete(tries.keys().next().value);
     t.n++; tries.set(login, t);
+    securityEvent('login_denied',{actor:user?.id});
     fail(401, 'Wrong sign-in details');
   }
+  let passedMfa=false;
+  if(mfa.required(user) && A.accessStatus(user)!=='pending' && !mfa.enrolled(user.id)) {
+    /* mara ya kwanza: admin anawasha MFA mwenyewe kwenye simu yake */
+    tries.delete(login);
+    securityEvent('admin_mfa_setup_started',{actor:user.id});
+    return { mfa_setup: true, ...mfa.beginSetup(user.id), account: user.email || user.phone || '' };
+  }
+  if(mfa.required(user) && A.accessStatus(user)!=='pending') {
+    const outcome=mfa.verify(user.id,b.otp);
+    if(outcome!=='ok') {
+      if(b.otp || ['unenrolled','unavailable'].includes(outcome)){t.n++;tries.set(login,t);}
+      securityEvent('admin_mfa_denied',{actor:user.id,reason:outcome,severity:outcome==='reused'||t.n>=5?'alert':'notice'});
+      if(outcome==='unenrolled') fail(403,'An operator must provision your authenticator before you can sign in.');
+      if(outcome==='unavailable') fail(503,'Administrator authentication is unavailable.');
+      fail(401,'Enter a current code from your authenticator.');
+    }
+    passedMfa=true;
+    securityEvent('admin_mfa_verified',{actor:user.id});
+  }
   tries.delete(login);
-  return { token: A.newToken(user.id), user: A.publicUser(user) };
+  return { token: A.newToken(user.id,passedMfa), user: A.publicUser(user) };
+});
+route('POST', '/api/login/mfa-setup', (u, b) => {
+  const id=mfa.finishSetup(b.setup,typeof b.otp==='string'?b.otp.trim():'');
+  if(!id) fail(401,'The code did not match. Check the time on your phone and try again.');
+  const user=q.get('SELECT * FROM users WHERE id=?',id);
+  return { token: A.newToken(user.id,true), user: A.publicUser(user) };
 });
 route('POST', '/api/logout', (u, b, req) => { q.run('DELETE FROM sessions WHERE token = ?', A.tokenOf(req)); return { ok: true }; });
 route('GET', '/api/me', u => { if (!u) fail(401, "Sign in first"); return { user: A.publicUser(u), levels: LEVELS }; });
@@ -188,7 +219,8 @@ route('GET', '/api/classes/:id/students', (u, b, req, p) => {
   const c = classFor(u, p.id);
   return q.all('SELECT * FROM children WHERE class_id = ? ORDER BY name', c.id).map(ch => {
     const par = ch.parent_id ? q.get('SELECT name, phone FROM users WHERE id = ?', ch.parent_id) : null;
-    return { ...childOut(ch), parent: par };
+    const {progress,local_id,allow_audio,allow_video,...profile}=childOut(ch);
+    return { ...profile, link_code:ch.parent_id?null:profile.link_code, parent:par };
   });
 });
 route('POST', '/api/classes/:id/students', (u, b, req, p) => {

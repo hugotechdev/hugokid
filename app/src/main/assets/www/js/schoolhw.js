@@ -1,12 +1,8 @@
 
 
-const PROFILE_KEYS = ['religion', 'faithOn', 'grade', 'lang', 'needs', 'acc', 'avatar', 'place', 'placeAsked', 'modeOverride'];
-const PROGRESS_KEYS = ['stars', 'coins', 'racing', 'gp', 'learned', 'skillLog', 'tut', 'daily', 'saladStory', 'safariSeries', 'safariField'];
+const PROFILE_KEYS = ['religion','faithOn','grade','lang','needs','avatar','modeOverride'];
 function progressOf(c) {
-  const o = { profile: {}, at: Date.now(), lessons: Store.get('lessons_' + c.id, {}), week: Store.weekUsage(c.id).map(w => ({ game: w.game || 0, learn: w.learn || 0 })) };
-  PROFILE_KEYS.forEach(k => { if (c[k] !== undefined) o.profile[k] = c[k]; });
-  PROGRESS_KEYS.forEach(k => { if (c[k] !== undefined) o[k] = c[k]; });
-  return o;
+  return {profile:Object.fromEntries(PROFILE_KEYS.filter(key=>c[key]!==undefined).map(key=>[key,c[key]]))};
 }
 
 const SchoolSync = {
@@ -37,9 +33,8 @@ const SchoolSync = {
       if (local) { local.serverId = s.id; local.school = s.school; local.className = s.class_name; Store.saveChild(local); continue; }
       const pr = s.progress || {};
       const c = Object.assign({ id: s.local_id || uid(), name: s.name, birth: s.birth || '', color: s.color || AVATAR_COLORS[0], religion: 'values', faithOn: true, stars: 0, coins: 0, created: Date.now() },
-        pr.profile || {}, Object.fromEntries(PROGRESS_KEYS.filter(k => pr[k] !== undefined).map(k => [k, pr[k]])),
+        Object.fromEntries(PROFILE_KEYS.filter(key=>pr.profile?.[key]!==undefined).map(key=>[key,pr.profile[key]])),
         { serverId: s.id, school: s.school, className: s.class_name });
-      if (pr.lessons) Store.set('lessons_' + c.id, pr.lessons);
       Store.saveChild(c); added++;
     }
     if (added && !Store.activeId()) Store.setActive(Store.children()[0].id);
@@ -218,7 +213,7 @@ HK.screens.hwQuiz = (el, p) => {
       </div>`;
     $('#bk', el).onclick = () => HK.back();
     bindAttachments(el, hw.files);
-    $$('[data-say]', el).forEach(b => b.onclick = () => speak(hw.questions[+b.dataset.say].q, c.lang === 'en' ? 'en' : 'sw'));
+    $$('[data-say]', el).forEach(b => b.onclick = () => speak(hw.questions[+b.dataset.say].q));
     $$('[data-q]', el).forEach(b => b.onclick = () => { answers[+b.dataset.q] = +b.dataset.v; $$(`[data-q="${b.dataset.q}"]`, el).forEach(x => x.classList.toggle('sel', x === b)); Sfx.tap(); });
     $$('[data-t]', el).forEach(i => i.oninput = () => { answers[+i.dataset.t] = i.value; });
     $$('[data-m]', el).forEach(s => s.onchange = () => { const i = +s.dataset.m; answers[i] = answers[i] || []; answers[i][+s.dataset.k] = s.value === '' ? null : +s.value; });

@@ -1,11 +1,19 @@
-/* English narration using Azure Speech. */
+/* Sauti ya Nuru (Azure Speech): kila lugha na sauti yake ya kike ya asili.
+   Kiingereza: Imani (Tanzania). Kiswahili: Rehema (Tanzania). */
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { q, DATA_DIR } = require('./db');
 
-const VOICE = { locale: 'en-TZ', name: 'en-TZ-ImaniNeural' };
+const VOICES = {
+  en: { locale: 'en-TZ', name: 'en-TZ-ImaniNeural' },
+  sw: { locale: 'sw-TZ', name: 'sw-TZ-RehemaNeural' },
+  fr: { locale: 'fr-FR', name: 'fr-FR-DeniseNeural' },
+  zh: { locale: 'zh-CN', name: 'zh-CN-XiaoxiaoNeural' },
+  ar: { locale: 'ar-SA', name: 'ar-SA-ZariyahNeural' },
+};
+const voiceFor = lang => VOICES[String(lang || '').slice(0, 2).toLowerCase()] || VOICES.en;
 const DIR = path.join(DATA_DIR, 'tts');
 fs.mkdirSync(DIR, { recursive: true });
 
@@ -35,7 +43,8 @@ function allow(ip) {
 
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-async function file(text, ip) {
+async function file(text, ip, lang = 'en') {
+  const VOICE = voiceFor(lang);
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   if (!text) throw Object.assign(new Error('Hakuna maandishi'), { code: 400 });
   const id = crypto.createHash('sha1').update(VOICE.name + '|' + text).digest('hex');
@@ -44,11 +53,12 @@ async function file(text, ip) {
   if (!ready()) throw Object.assign(new Error('Sauti ya Nuru haijawekwa'), { code: 503 });
   if (!allow(ip)) throw Object.assign(new Error('Maombi mengi mno'), { code: 429 });
   const c = cfg();
+  if (!/^[a-z][a-z0-9]{1,29}$/.test(c.region)) throw Object.assign(new Error('Speech region is invalid.'),{code:503});
 
   const body = xml(text).replace(/([.!?])\s+/g, '$1 <break time="350ms"/> ');
   const ssml = `<speak version="1.0" xml:lang="${VOICE.locale}"><voice name="${VOICE.name}"><prosody rate="-8%">${body}</prosody></voice></speak>`;
   const r = await fetch(`https://${c.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: 'POST',
+    method: 'POST', redirect:'error',
     headers: { 'Ocp-Apim-Subscription-Key': c.key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'hugo-kid' },
     body: ssml,
     signal: AbortSignal.timeout(12000),
@@ -61,4 +71,4 @@ async function file(text, ip) {
   return out;
 }
 
-module.exports = { cfg, ready, file };
+module.exports = { cfg, ready, file, voiceFor };

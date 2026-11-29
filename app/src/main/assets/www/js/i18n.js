@@ -108,7 +108,13 @@ new MutationObserver(list => {
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
 
 const _speakI18n = speak;
-speak = function (text) { return _speakI18n(T(text), 'en'); };
+/* lugha iliyotajwa (mf. 'sw' kwa neno la Kiswahili) inaheshimiwa; mengine yanatafsiriwa kwanza */
+speak = function (text, lang) {
+  const L = String(lang || '').slice(0, 2).toLowerCase();
+  if (L && L !== 'en') return _speakI18n(text, L);
+  const t = T(text);
+  return _speakI18n(t, L || (t !== text ? 'en' : undefined));
+};
 ['fillText', 'strokeText'].forEach(fn => {
   const orig = CanvasRenderingContext2D.prototype[fn];
   CanvasRenderingContext2D.prototype[fn] = function (text, ...rest) { return orig.call(this, I18N.lang === 'en' ? T(text) : text, ...rest); };

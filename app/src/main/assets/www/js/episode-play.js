@@ -11,8 +11,10 @@ const EpisodePlay = {
     if (item.format==='writing') return {text:item.text,say:item.text,write:item.context,opts:[]};
     const line = item.context ? item.context + ' ' + item.text : item.text;
     const choices = shuffle(item.choices.slice());
+    /* Show the real photo or drawing when every answer has one. */
+    if (!pictures && choices.length <= 4 && choices.every(label => label.length <= 14 && hasPic(label))) pictures = true;
     return {
-      text:line, say:line, explanation:item.explanation, cols:pictures ? 3 : 1,
+      text:line, say:line, explanation:item.explanation, cols:pictures ? Math.min(3, choices.length) : 1,
       opts:choices.map(label=>({label,ok:label===item.answer,...(pictures ? {html:pic(label,68)+'<span>'+esc(label)+'</span>'} : {})})),
     };
   },

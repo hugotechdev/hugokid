@@ -48,6 +48,41 @@ const PICS = {
   mti: `<rect x="28" y="36" width="8" height="20" rx="2" fill="#8A5A2B"/><circle cx="32" cy="26" r="16" fill="#3FA34D"/><circle cx="22" cy="32" r="10" fill="#4FB55A"/><circle cx="42" cy="32" r="10" fill="#4FB55A"/>`,
 };
 
+/* 2.9.6: shaded fruit and vegetables, drawn to read as real produce. */
+Object.assign(PICS, {
+  embe: `<defs><radialGradient id="pf-embe" cx=".35" cy=".3" r=".85"><stop stop-color="#FFE48A"/><stop offset=".45" stop-color="#FFB020"/><stop offset=".8" stop-color="#F06A1E"/><stop offset="1" stop-color="#B8441A"/></radialGradient></defs>
+    <path d="M16 44c-6-14 2-30 16-32 16-2 24 10 22 22-2 14-14 22-24 20-6-1-11-4-14-10z" fill="url(#pf-embe)"/><path d="M46 20c-6 2-10 6-12 12" stroke="#E88A1A" stroke-width="2" fill="none" opacity=".5"/>
+    <path d="M34 12c0-4 2-6 4-7" stroke="#6B4423" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M37 8c8-6 16-2 18 2-8 3-14 2-18-2z" fill="#4E9A33"/><ellipse cx="24" cy="26" rx="5" ry="8" fill="#fff" opacity=".35" transform="rotate(-25 24 26)"/>`,
+  chungwa: `<defs><radialGradient id="pf-chg" cx=".35" cy=".3" r=".8"><stop stop-color="#FFC27A"/><stop offset=".5" stop-color="#FF8A1E"/><stop offset="1" stop-color="#D65A0A"/></radialGradient><pattern id="pf-pore" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r=".7" fill="#C8580A" opacity=".45"/></pattern></defs>
+    <circle cx="32" cy="36" r="21" fill="url(#pf-chg)"/><circle cx="32" cy="36" r="21" fill="url(#pf-pore)"/><path d="M32 16l-2 3h4z" fill="#6B8E23"/><path d="M33 16c6-6 14-4 15 0-6 3-11 3-15 0z" fill="#3FA34D"/><ellipse cx="24" cy="28" rx="6" ry="5" fill="#fff" opacity=".35"/>`,
+  ndizi: `<defs><linearGradient id="pf-ndz" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF29A"/><stop offset=".5" stop-color="#FFD93D"/><stop offset="1" stop-color="#D9A400"/></linearGradient></defs>
+    <path d="M12 18c0 20 14 34 38 30 5-1 5-6 0-6-18 2-30-8-32-26-1-4-6-4-6 2z" fill="url(#pf-ndz)"/><path d="M16 22c2 14 12 24 30 23" stroke="#E0B000" stroke-width="2" fill="none"/>
+    <path d="M10 17l3-6 5 3-2 5z" fill="#6B4423"/><circle cx="52" cy="45" r="2" fill="#4A3218"/><path d="M19 24c3 8 8 14 16 17" stroke="#fff" stroke-width="2.5" opacity=".45" stroke-linecap="round" fill="none"/>`,
+  nanasi: `<defs><linearGradient id="pf-nn" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFD36B"/><stop offset=".55" stop-color="#E3A030"/><stop offset="1" stop-color="#A8641A"/></linearGradient></defs>
+    <path d="M32 24l-10-16 9 8-1-12 5 11 6-10-2 13 10-6-9 12z" fill="#3FA34D"/><path d="M32 24l-4-8 4 4 4-5-1 7z" fill="#2E7D32"/>
+    <ellipse cx="32" cy="42" rx="15" ry="19" fill="url(#pf-nn)"/><g stroke="#8A5214" stroke-width="1.4" opacity=".65"><path d="M20 32l22 22M18 42l16 16M24 26l20 20M44 32L22 54M46 42L30 58M40 26L18 48"/></g>
+    <g fill="#FFE9A8" opacity=".8"><circle cx="31" cy="35" r="1.2"/><circle cx="25" cy="41" r="1.2"/><circle cx="37" cy="41" r="1.2"/><circle cx="31" cy="47" r="1.2"/></g>`,
+  tikiti: `<defs><radialGradient id="pf-tk" cx=".5" cy=".1" r="1"><stop stop-color="#FF8E8E"/><stop offset=".6" stop-color="#E84A4A"/><stop offset="1" stop-color="#C02E3A"/></radialGradient></defs>
+    <path d="M6 26h52a26 26 0 0 1-52 0z" fill="#2E7D32"/><path d="M9 26h46a23 23 0 0 1-46 0z" fill="#BFE38A"/><path d="M12 26h40a20 20 0 0 1-40 0z" fill="url(#pf-tk)"/>
+    <g fill="#2A1A12"><ellipse cx="22" cy="33" rx="1.5" ry="2.6" transform="rotate(-20 22 33)"/><ellipse cx="32" cy="38" rx="1.5" ry="2.6"/><ellipse cx="42" cy="33" rx="1.5" ry="2.6" transform="rotate(20 42 33)"/><ellipse cx="27" cy="30" rx="1.3" ry="2.2"/><ellipse cx="37" cy="30" rx="1.3" ry="2.2"/></g><path d="M14 27h36" stroke="#fff" stroke-width="2" opacity=".4"/>`,
+  parachichi: `<defs><radialGradient id="pf-pc" cx=".35" cy=".3" r=".85"><stop stop-color="#7DA83B"/><stop offset="1" stop-color="#2F4E14"/></radialGradient></defs>
+    <path d="M32 8c11 0 19 17 19 31a19 19 0 0 1-38 0c0-14 8-31 19-31z" fill="url(#pf-pc)"/><path d="M32 14c8 0 14 14 14 25a14 14 0 0 1-28 0c0-11 6-25 14-25z" fill="#DCEB98"/>
+    <path d="M32 14c8 0 14 14 14 25a14 14 0 0 1-28 0c0-11 6-25 14-25z" fill="#B9D46A" opacity=".5"/><circle cx="32" cy="42" r="8" fill="#8A5A2B"/><circle cx="29.5" cy="39.5" r="2.4" fill="#C08852"/>`,
+  ndimu: `<defs><radialGradient id="pf-nd" cx=".35" cy=".3" r=".8"><stop stop-color="#E5F5A0"/><stop offset=".5" stop-color="#A8D03C"/><stop offset="1" stop-color="#5E8A1C"/></radialGradient></defs>
+    <ellipse cx="32" cy="36" rx="21" ry="16" fill="url(#pf-nd)"/><path d="M11 36l-4-2 4-2zM53 36l4-2-4-2z" fill="#7DA83B"/><path d="M33 20c6-6 13-4 14 0-6 3-10 3-14 0z" fill="#3FA34D"/><ellipse cx="24" cy="30" rx="6" ry="4" fill="#fff" opacity=".35"/>`,
+  tufaha: `<defs><radialGradient id="pf-tf" cx=".35" cy=".3" r=".85"><stop stop-color="#FF8A80"/><stop offset=".5" stop-color="#E23B3B"/><stop offset="1" stop-color="#8E1A1A"/></radialGradient></defs>
+    <path d="M32 22c-6-5-21-4-21 12 0 15 11 23 21 19 10 4 21-4 21-19 0-16-15-17-21-12z" fill="url(#pf-tf)"/><path d="M32 22c0-5 1-9 4-12" stroke="#6B4423" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M36 14c6-5 13-2 14 1-6 3-10 2-14-1z" fill="#3FA34D"/><ellipse cx="22" cy="30" rx="4" ry="7" fill="#fff" opacity=".35" transform="rotate(-20 22 30)"/>`,
+  nyanya: `<defs><radialGradient id="pf-ny" cx=".35" cy=".3" r=".8"><stop stop-color="#FF8A70"/><stop offset=".5" stop-color="#E5322C"/><stop offset="1" stop-color="#9C1A14"/></radialGradient></defs>
+    <ellipse cx="32" cy="38" rx="20" ry="18" fill="url(#pf-ny)"/><path d="M32 22l-9-5 6 7-9 2 10 2-2 7 4-6 4 6-2-7 10-2-9-2 6-7z" fill="#3FA34D"/><ellipse cx="23" cy="32" rx="5" ry="4" fill="#fff" opacity=".4"/>`,
+  karoti: `<defs><linearGradient id="pf-kr" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFB25C"/><stop offset=".5" stop-color="#F28C28"/><stop offset="1" stop-color="#C2630E"/></linearGradient></defs>
+    <path d="M22 22c4-3 16-3 20 0l-8 36c-1 3-3 3-4 0z" fill="url(#pf-kr)"/><path d="M26 30h7M27 38h6M29 46h4" stroke="#B4560C" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M30 22l-6-14 7 9 1-13 3 13 7-9-5 14z" fill="#3FA34D"/>`,
+  kitunguu: `<defs><radialGradient id="pf-kt" cx=".35" cy=".35" r=".85"><stop stop-color="#EBCBF5"/><stop offset=".55" stop-color="#B784CF"/><stop offset="1" stop-color="#7A4A92"/></radialGradient></defs>
+    <path d="M32 12c4 7 18 12 18 28a18 18 0 0 1-36 0c0-16 14-21 18-28z" fill="url(#pf-kt)"/><path d="M32 16c-5 8-10 15-10 24M32 16c5 8 10 15 10 24" stroke="#9A6AB2" stroke-width="1.6" fill="none"/>
+    <path d="M28 57h8" stroke="#C9A985" stroke-width="2.5" stroke-linecap="round"/><path d="M30 12c0-4 2-7 4-8" stroke="#7DA83B" stroke-width="2.5" stroke-linecap="round" fill="none"/>`,
+});
+
 const _person = (skin, hair, shirt, opts = {}) => `<circle cx="32" cy="22" r="12" fill="${skin}"/>${opts.grey ? '<path d="M20 20c0-12 24-12 24 0-4-4-20-4-24 0z" fill="#D6D6D6"/>' : opts.long ? `<path d="M19 22c0-16 26-16 26 0v12h-5V22H24v12h-5z" fill="${hair}"/>` : `<path d="M20 19c1-11 23-11 24 0-5-4-19-4-24 0z" fill="${hair}"/>`}<circle cx="28" cy="23" r="1.6" fill="#1A1410"/><circle cx="36" cy="23" r="1.6" fill="#1A1410"/><path d="M28 28q4 3 8 0" stroke="#5A2E1A" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M14 58c0-14 8-22 18-22s18 8 18 22z" fill="${shirt}"/>${opts.glasses ? '<g fill="none" stroke="#3A2A1A" stroke-width="1.6"><circle cx="28" cy="23" r="3.5"/><circle cx="36" cy="23" r="3.5"/><path d="M31.5 23h1"/></g>' : ''}`;
 Object.assign(PICS, {
   mama: _person('#9B6B47', '#2A1A12', '#E0476B', { long: true }),

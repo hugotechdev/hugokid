@@ -50,7 +50,7 @@ const HK = window.HK = {
   },
 
   allowsAccess(name, params) {
-    if (['welcome', 'acctAuth', 'forgotPassword', 'resetPassword', 'accessCheck', 'deviceLink'].includes(name)) return true;
+    if (['welcome', 'acctAuth', 'forgotPassword', 'resetPassword', 'accessCheck', 'deviceLink', 'mfaSetup'].includes(name)) return true;
     if (name === 'terms' && params?.mode === 'view') return true;
     const gate = Net.accessScreen();
     if (name === 'accountAccess' || name === 'registration') return gate === name;

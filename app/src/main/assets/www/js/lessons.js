@@ -231,6 +231,7 @@ HK.screens.swahiliLesson = el => {
         <p>${esc(T(category))}</p>
         <div class="big notr" lang="sw-TZ">${esc(swahili)}</div>
         <p class="notr">${esc(english)}</p>
+        <button class="btn small blue" id="sw-say">${icon('volume', 18)} Listen</button>
       </div>
       <div class="btn-row">
         <button class="btn ghost" id="sw-prev" ${index === 0 ? 'disabled' : ''}>Previous</button>
@@ -238,6 +239,8 @@ HK.screens.swahiliLesson = el => {
       </div>
     </div>`;
     $('#sw-back', el).onclick = () => HK.back();
+    $('#sw-say', el).onclick = () => speak(swahili, 'sw');
+    setTimeout(() => { if ($('#sw-say', el)) speak(swahili, 'sw'); }, 250);
     $('#sw-prev', el).onclick = () => { if (index > 0) { index--; draw(); } };
     $('#sw-next', el).onclick = () => {
       if (index < words.length - 1) { index++; draw(); return; }

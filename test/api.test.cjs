@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { spawn } = require('node:child_process');
-const { mkdtemp, rm } = require('node:fs/promises');
+const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -13,10 +13,16 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('HUGO KID API roles, registries, files, coursework and realtime lifecycle', { timeout: 30_000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'hugokid-qa-'));
+  const scanner=join(directory,'scanner-fixture');
+  await writeFile(scanner,`#!/bin/sh
+printf '%s: OK\n' "$3"
+`,{mode:0o700});
+  const mfaSecret='3f'.repeat(32);
+  const mfaSeed='1a'.repeat(20);
   const child = spawn(process.execPath, ['--no-warnings', 'server/server.js'], {
     cwd: join(__dirname, '..'),
     env: { ...process.env, DATA_DIR: directory, PORT: '0', ADMIN_EMAIL: adminLogin, ADMIN_PASSWORD: testPass,
-      RESEND_API_KEY: '', PASSWORD_RESET_FROM: '', PUBLIC_APP_URL: '', AZURE_SPEECH_KEY: '', AI_KEY: '' },
+      RESEND_API_KEY: '', PASSWORD_RESET_FROM: '', PUBLIC_APP_URL: '', AZURE_SPEECH_KEY: '', AI_KEY: '', ADMIN_MFA_SECRET:mfaSecret, SECURITY_ALERT_URL:'', CLAMDSCAN_PATH:scanner },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const stopped = once(child, 'exit');
@@ -43,7 +49,21 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
   const get = (path, token, status) => api('GET', path, token, undefined, status);
   const post = (path, token, data, status) => api('POST', path, token, data, status);
   const put = (path, token, data, status) => api('PUT', path, token, data, status);
-  const signIn = (login, password = testPass) => post('/login', null, { login, password });
+  const signIn = (login, password = testPass, otp) => post('/login', null, { login, password, otp });
+  function seedAdmin(login) {
+    const fixture=new DatabaseSync(join(directory,'hugokid.db'));
+    try {
+      const {seal}=require('../server/ai-secrets');
+      fixture.prepare("INSERT INTO admin_mfa(user_id,seed) SELECT id,? FROM users WHERE email=?").run(seal(mfaSeed,mfaSecret,'admin-mfa'),login);
+    } finally {fixture.close();}
+  }
+  function otp(offset=0) {
+    const {createHmac}=require('node:crypto');
+    const counter=Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)+offset));
+    const mac=createHmac('sha1',Buffer.from(mfaSeed,'hex')).update(counter).digest();
+    return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,'0');
+  }
   const register = (kind, name, email) => post('/register', null, { kind, name, email, password: testPass, terms: '1.0' });
 
   assert.ok((await request('/')).ok);
@@ -61,20 +81,31 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
   assert.equal((await request('/download/HUGO-KID.apk')).status, 404);
   assert.equal((await get('/tts/status')).enabled, false);
 
-  const { token: admin } = await signIn(adminLogin);
-  const { token: oldAdmin } = await signIn(adminLogin);
+  /* admin ambaye hajawasha MFA anapewa ufunguo wa kuiwasha, si session */
+  const setup=await post('/login',null,{login:adminLogin,password:testPass},200);
+  assert.ok(setup.mfa_setup && setup.setup && /^[A-Z2-7]{32}$/.test(setup.key) && !setup.token);
+  await post('/login/mfa-setup',null,{setup:setup.setup,otp:'000000'},401);
+  seedAdmin(adminLogin);
+  await post('/login',null,{login:adminLogin,password:testPass},401);
+  const { token: oldAdmin } = await signIn(adminLogin,testPass,otp(-1));
+  const code=otp();
+  const { token: admin } = await signIn(adminLogin,testPass,code);
+  await post('/login',null,{login:adminLogin,password:testPass,otp:code},401);
   await get('/admin/stats', admin, 403);
   await post('/password', admin, { old: testPass, new: testPass + 'changed' });
   await get('/me', oldAdmin, 401);
   await put('/admin/plans', admin, { school_student_term: 20000, parent_month: 10000, pay_info: 'QA' });
 
   const school = await register('school', 'Demo School', 'school@example.test');
-  const sc = school.token;
+  let sc = school.token;
   const level = (await get('/registration', sc)).levels[0];
   await put('/registration', sc, { complete: true, name: 'Demo School', region: 'Dar es Salaam', district: 'Ilala', levels: [level], studentCount: 4 });
   const [schoolBill] = (await get('/billing', sc)).invoices;
   assert.equal(schoolBill.amount, 80000);
   await post('/admin/invoices/' + schoolBill.id + '/status', admin, { status: 'paid' });
+  await get('/classes',sc,401);
+  seedAdmin('school@example.test');
+  sc=(await signIn('school@example.test',testPass,otp())).token;
   await get('/admin/stats', sc, 403);
   const [main] = await get('/classes', sc);
   const otherClass = await post('/classes', sc, { level, stream: 'B' });
@@ -97,6 +128,16 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
   await post('/admin/invoices/' + parentBill.id + '/status', admin, { status: 'paid' });
   const [kidOne, kidTwo] = await get('/children', pa);
   await get('/classes', pa, 403);
+  const otherParent=await register('parent','Other Parent','other-parent@example.test');
+  await put('/registration',otherParent.token,{complete:true,children:[{name:'Other Child',grade:level,age:9}]});
+  const [otherBill]=(await get('/billing',otherParent.token)).invoices;
+  await post('/admin/invoices/'+otherBill.id+'/status',admin,{status:'paid'});
+  const [otherKid]=await get('/children',otherParent.token);
+  await put('/children/'+kidOne.id,otherParent.token,{name:'Profile name'},403);
+  await put('/children/'+kidOne.id+'/progress',otherParent.token,{progress:{}},403);
+  await get('/children/'+otherKid.id+'/homework',pa,403);
+  await put('/admin/ai',sc,{provider:'openai',model:'gpt-4o-mini'},403);
+  await post('/ai/assist',pa,{text:'Explain addition.'},503);
   const entries = await post('/classes/' + main.id + '/students', ta, { names: ['Child One', 'Child Two'] });
   for (const [index, kid] of [kidOne, kidTwo].entries()) {
     await post('/children/link', pa, { child_id: kid.id, code: entries[index].link_code });
@@ -134,8 +175,8 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
     return r.json();
   }
   assert.equal((await curriculum(student,learning)).skills['math.number'].seen['math.number:1'],20);
-  assert.equal((await curriculum(pa,{episodes:{'racing:1':21}})).skills['math.number'].evidence['math.number:1'],20);
-  assert.equal((await curriculum(student,{})).episodes['racing:1'],21);
+  assert.deepEqual((await curriculum(pa,{})).skills['math.number'].evidence,{});
+  assert.deepEqual((await curriculum(student,{})).episodes,{});
   const homework = await get('/children/' + kidOne.id + '/homework', student);
   assert.equal(homework.find(h => h.id === quiz.id).questions[0].answer, undefined);
   const filesPath = '/api/files/' + file;
@@ -159,8 +200,10 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
   const invite = await post('/children/' + kidOne.id + '/invite', pa, {});
   await post('/children/' + kidTwo.id + '/friends', pa, { code: invite.code });
   assert.equal((await get('/children/' + kidOne.id + '/friends', student))[0].child_id, kidTwo.id);
-  function socket(token, childId) {
-    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws?token=' + token + '&child=' + childId);
+  async function socket(token, childId) {
+    const {ticket,expiresIn}=await post('/ws/ticket',token,{child_id:childId});
+    assert.equal(expiresIn,30);
+    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws?ticket=' + ticket);
     const messages = [];
     ws.addEventListener('message', event => messages.push(JSON.parse(event.data)));
     return { ws, async message(type) {
@@ -172,7 +215,7 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
       assert.fail('Missing realtime message ' + type);
     } };
   }
-  const one = socket(student, kidOne.id), two = socket(pa, kidTwo.id);
+  const one = await socket(student, kidOne.id), two = await socket(pa, kidTwo.id);
   try {
     await Promise.all([one.message('hello'), two.message('hello')]);
     one.ws.send(JSON.stringify({ t: 'call', to: kidTwo.id, media: 'audio' }));
@@ -186,7 +229,11 @@ test('HUGO KID API roles, registries, files, coursework and realtime lifecycle',
   await post('/device/status', student, { request: true });
   await post('/children/' + kidOne.id + '/device-time', pa, { minutes: 30 });
   assert.ok((await post('/device/status', student, {})).until > Date.now());
+  const revocable=await socket(student,kidOne.id);
+  await revocable.message('hello');
+  const closed=new Promise(resolve=>revocable.ws.addEventListener('close',resolve,{once:true}));
   await post('/admin/parents/' + parent.user.id + '/status', admin, { status: 'blocked' });
+  await closed;
   await get('/children/' + kidOne.id + '/homework', student, 403);
 
   const db = new DatabaseSync(join(directory, 'hugokid.db'), { readOnly: true });

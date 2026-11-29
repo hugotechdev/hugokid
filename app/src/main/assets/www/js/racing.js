@@ -242,6 +242,8 @@ HK.screens.racePlay = (el, p) => {
   };
   resize();
   window.addEventListener('resize', resize);
+  const ps = FX.particles();
+  let smokeT = 0;
 
   const playerY = () => H - Math.max(120, H * 0.18);
   const carW = () => Math.min(road().lw * 0.58, 64);
@@ -291,9 +293,11 @@ HK.screens.racePlay = (el, p) => {
   function drawDeco(d) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.scale(d.s, d.s);
     if (theme.deco === 'acacia') {
-      ctx.fillStyle = '#7A5230'; ctx.fillRect(-3, -6, 6, 34);
-      ctx.fillStyle = '#4F8A2E'; ctx.beginPath(); ctx.ellipse(0, -12, 30, 11, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#5E9E38'; ctx.beginPath(); ctx.ellipse(-6, -16, 18, 7, 0, 0, 7); ctx.fill();
+      FX.shadow(ctx, 10, 8, 34, 16, 0.35);
+      const cg = ctx.createRadialGradient(-8, -10, 2, 0, 0, 32);
+      cg.addColorStop(0, '#A6D46A'); cg.addColorStop(0.6, '#5E9E38'); cg.addColorStop(1, '#3A6E24');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(0, 0, 32, 24, 0, 0, 7); ctx.ellipse(-16, 6, 16, 12, 0, 0, 7); ctx.ellipse(16, -6, 18, 13, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.ellipse(-8, -8, 12, 7, -0.4, 0, 7); ctx.fill();
     } else if (theme.deco === 'palm') {
       ctx.strokeStyle = '#8A6239'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 28); ctx.quadraticCurveTo(6, 6, 0, -14); ctx.stroke();
       ctx.fillStyle = '#2E9E5B';
@@ -361,12 +365,13 @@ HK.screens.racePlay = (el, p) => {
       const x = laneX(o.lane);
       if (o.type === 'car') drawCar(ctx, x, o.y, cw, ch, o.color, o.dark);
       else if (o.type === 'rock') {
-        ctx.fillStyle = '#7D7F86'; ctx.beginPath(); ctx.ellipse(x, o.y, cw * 0.55, cw * 0.42, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#9A9CA3'; ctx.beginPath(); ctx.ellipse(x - 6, o.y - 6, cw * 0.3, cw * 0.2, 0, 0, 7); ctx.fill();
+        FX.shadow(ctx, x + 6, o.y + 8, cw * 0.62, cw * 0.4, 0.45);
+        const rg = ctx.createRadialGradient(x - cw * 0.2, o.y - cw * 0.2, 2, x, o.y, cw * 0.6);
+        rg.addColorStop(0, '#D6D0C4'); rg.addColorStop(0.55, '#8E887C'); rg.addColorStop(1, '#4E4A43');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, o.y, cw * 0.55, cw * 0.44, 0.3, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(40,36,30,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, o.y - 10); ctx.lineTo(x + 4, o.y); ctx.lineTo(x, o.y + 8); ctx.stroke();
       } else if (o.type === 'coin') {
-        const sp = Math.abs(Math.sin(S.time * 6 + o.y * 0.01));
-        ctx.fillStyle = '#FFC20E'; ctx.beginPath(); ctx.ellipse(x, o.y, 14 * Math.max(0.25, sp), 14, 0, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#D29E00'; ctx.lineWidth = 3; ctx.stroke();
+        FX.coin(ctx, x, o.y, 14, S.time + o.y * 0.01);
       }
     });
     if (S.gate) {
@@ -439,9 +444,11 @@ HK.screens.racePlay = (el, p) => {
     for (const o of S.objs) {
       if (o.gone) continue;
       if (hit(o)) {
-        if (o.type === 'coin') { o.gone = true; S.coins++; Sfx.coin(); }
+        if (o.type === 'coin') { o.gone = true; S.coins++; Sfx.coin(); ps.burst(laneX(o.lane), o.y, { n: 8, colors: ['#FFE27A', '#FFC20E', '#fff'], type: 'spark', speed: 180, g: 0, life: 0.4 }); ps.text(laneX(o.lane), o.y - 18, '+1'); }
         else if (S.inv <= 0) {
           o.gone = true; Sfx.crash(); vibrate(160); S.shake = 0.35;
+          ps.burst(S.x, playerY() - carH() / 2, { n: 18, colors: ['#FFE27A', '#fff', '#FF8A3D'], type: 'spark', speed: 320, g: 0, life: 0.5 });
+          ps.burst(S.x, playerY() - carH() / 2, { n: 6, colors: ['rgba(90,90,90,.6)'], type: 'smoke', speed: 60, g: -20, life: 0.9, size: 12 });
           if (CFG.hearts > 9) { S.slow = 1; msg("Oops! Keep going", '#FFE07A'); }
           else {
             S.hearts--; S.inv = 1.6; S.slow = 0.6;
@@ -460,7 +467,8 @@ HK.screens.racePlay = (el, p) => {
         S.answered++;
         const ok = S.gate.q.opts[S.lane].ok;
         if (ok) {
-          S.correct++; S.coins += 5; S.boost = 1.6; Sfx.good(); celebrateMascot(el); msg("Congratulations! +5", '#FFE07A');
+          S.correct++; S.coins += 5; S.boost = 1.6; Sfx.good(); Sfx.whoosh();
+          ps.burst(S.x, playerY() - carH(), { n: 30, speed: 320, life: 1, g: 200 }); celebrateMascot(el); msg("Congratulations! +5", '#FFE07A');
           speak(["Congratulations!", 'Well done!', 'You did it!'][Math.floor(Math.random() * 3)]);
         } else { Sfx.bad(); msg("Almost! Try again"); }
         $('#q', el).classList.add('hidden-q');
@@ -468,6 +476,13 @@ HK.screens.racePlay = (el, p) => {
       if (S.gate.y > H + 80) S.gate = null;
     }
 
+    smokeT -= dt;
+    if (smokeT <= 0) {
+      smokeT = S.boost > 0 ? 0.02 : 0.06;
+      ps.burst(S.x + (Math.random() - 0.5) * 8, playerY() + carH() / 2, { n: 1, colors: [S.boost > 0 ? 'rgba(255,200,80,.7)' : 'rgba(220,220,225,.55)'], type: 'smoke', speed: 40, g: 0, angle: Math.PI / 2, spread: 0.6, life: 0.55, size: S.boost > 0 ? 9 : 6, always: true });
+    }
+    ps.list.forEach(p => { p.y += dy; });
+    ps.update(dt);
     $('#coins', el).textContent = S.coins;
     $('#prog', el).style.width = Math.min(100, S.dist / LENGTH * 100) + '%';
 
@@ -485,7 +500,11 @@ HK.screens.racePlay = (el, p) => {
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     if (S.shake > 0) ctx.translate((Math.random() - 0.5) * 12 * S.shake / 0.35, 0);
-    drawWorld(); drawObjs(); drawPlayer();
+    drawWorld(); drawObjs(); ps.draw(ctx); drawPlayer();
+    if (S.boost > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 10; k++) { const x = (k * 97 + S.dist * 0.3) % W, y = (k * 151 + S.dist * 2.2) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 60); ctx.stroke(); }
+    }
     ctx.restore();
   }
 
