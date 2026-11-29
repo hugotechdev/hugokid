@@ -4,15 +4,21 @@ const GK = {
   /* Pre-readers (ages 3–6) get the same episode skill as short spoken questions with picture answers. */
   forAge(episode, id, level, child) {
     if (!Curriculum.earlyYears(child) || ['balloons', 'memory'].includes(id) || !Curriculum.games[id]) return episode;
-    const skill = Curriculum.episode(id, level)?.skill;
-    const early = (skill && CurriculumContent.pools[skill.id] || []).filter(q => q.early);
-    if (!early.length) return episode;
-    const n = episode.items.length, start = ((level - 1) * n) % early.length;
+    /* Mix the picture questions of every skill in the game's subject, one skill after another, so no two questions in a row look alike. */
+    const domain = Curriculum.games[id];
+    const small = Curriculum.youngest(child);
+    const lists = Object.keys(CurriculumContent.pools).filter(key => key.startsWith(domain + '.'))
+      .map(key => CurriculumContent.pools[key].filter(q => q.early).sort((a, b) => small ? (a.hard ? 1 : 0) - (b.hard ? 1 : 0) : 0))
+      .filter(list => list.length);
+    if (!lists.length) return episode;
+    const mixed = [];
+    for (let round = 0; mixed.length < lists.reduce((n, list) => n + list.length, 0); round++) lists.forEach(list => { if (list[round]) mixed.push(list[round]); });
+    const n = episode.items.length, start = ((level - 1) * n) % mixed.length;
     const items = Array.from({ length: n }, (_, k) => {
-      const q = early[(start + k) % early.length];
+      const q = mixed[(start + k) % mixed.length];
       return { text: q.text, context: '', choices: q.choices.slice(), answer: q.answer, format: 'choice' };
     });
-    return { ...episode, items, early: true };
+    return { ...episode, items, early: true, topic: 'Listen and choose', objective: 'Listen to Nuru and tap the right picture' };
   },
   prog(child, id) {
     child.gp = child.gp || {};

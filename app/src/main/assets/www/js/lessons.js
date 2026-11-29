@@ -3,25 +3,20 @@
 HK.screens.lessons = (el) => {
   const c = Store.active();
   const done = Store.get('lessons_' + c.id, {});
-  const tile = (go, name, sub, ic, cls, params = '') => `<button class="tile ${cls}" data-go="${go}" data-p='${params}'><span class="deco"></span>${go === 'mathLesson' ? ART.math : `<div class="t-ic">${icon(ic, 30)}</div>`}<div><div class="t-name" style="font-size:19px">${name}</div><div class="t-sub">${sub}</div></div></button>`;
+  /* One full-width card per lesson, each with its own animal guide. */
+  const row = (go, name, sub, guide, tone, params = '') => `<button class="lesson-row ${tone}" data-go="${go}" data-p='${params}'>${mascot(guide, 64)}<span class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${icon('chevR', 24)}</button>`;
   el.innerHTML = `
     <div class="topbar"><h1 style="font-size:24px">Lessons</h1></div>
     <div class="scroll">
       ${sceneBanner('herufi', 'twiga')}
-      ${tile('curriculum', 'Learning paths', 'Practise skills and unlock new challenges', 'book', 'teal')}
-      ${studioAllowed(c) ? `<button class="tile navy wide" data-go="aiStudio" style="margin-top:6px;background:linear-gradient(135deg,#7B61FF,#1EA7F0);--cd:#5A43D6">
-        <span>${mascot('nuru', 58)}</span><div class="grow"><div class="t-name">AI Studio</div><div class="t-sub">Create stories, games, pictures and videos</div></div>${icon('chevR', 26)}</button>` : ''}
-      <div class="tiles">
-        ${tile('swahiliLesson', 'Kiswahili', 'Everyday words', 'book', 'teal')}
+      <div class="lesson-list">
+        ${row('curriculum', 'Learning paths', 'Practise skills and unlock new challenges', 'nuru', 'teal')}
+        ${studioAllowed(c) ? row('aiStudio', 'AI Studio', 'Create stories, games, pictures and videos', 'nuru', 'violet') : ''}
+        ${row('swahiliLesson', 'Kiswahili', 'Everyday words', 'twiga', 'sun')}
+        ${row('langCats', 'English vocabulary', 'Word cards', 'pundamilia', 'blue', '{"lang":"en"}')}
+        ${row('mathLesson', 'Maths quiz', 'Number practice', 'tembo', 'coral')}
+        ${Object.entries(LESSONS).filter(([, l]) => !l.hidden).map(([k, l], i) => row('cardLesson', l.name, (done[k] ? done[k] + ' stars' : 'Start lesson'), ['kobe', 'simba', 'twiga'][i % 3], ['green', 'coral', 'blue'][i % 3], JSON.stringify({ key: k }))).join('')}
       </div>
-      <details class="curriculum-parent">
-        <summary>Extra practice</summary>
-        <div class="tiles">
-          ${tile('langCats', 'English vocabulary', 'Word cards', 'letters', 'blue', '{"lang":"en"}')}
-          ${tile('mathLesson', 'Maths quiz', 'Number practice', 'balloon', 'navy')}
-          ${Object.entries(LESSONS).filter(([, l]) => !l.hidden).map(([k, l]) => tile('cardLesson', l.name, (done[k] ? done[k] + ' stars' : 'Start lesson'), l.icon, { sayansi: 'teal', maisha: 'coral', hisia: 'blue' }[k], JSON.stringify({ key: k }))).join('')}
-        </div>
-      </details>
     </div>`;
   kidNav(el, 'lessons');
   HK.setBack(() => { HK.go('home', {}, { reset: true }); return true; });
