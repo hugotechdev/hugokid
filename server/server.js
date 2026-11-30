@@ -157,6 +157,21 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/download/HUGO-KID.apk' && ['GET', 'HEAD'].includes(req.method)) {
       return await sendAndroidApk(req, res);
     }
+    /* Copy of all accounts, schools, children and homework records, for the administrator to keep safe. */
+    if (url.pathname === '/api/admin/backup' && req.method === 'GET') {
+      const admin = router.userFromReq(req);
+      router.role(admin, 'superadmin');
+      if (admin.must_change) throw new router.HttpError(403, 'Change your temporary password before continuing.');
+      const { db } = require('./db');
+      const file = require('node:path').join(require('node:os').tmpdir(), 'hk-backup-' + require('node:crypto').randomUUID() + '.db');
+      try {
+        db.prepare('VACUUM INTO ?').run(file);
+        const data = await require('node:fs/promises').readFile(file);
+        require('./security-events').securityEvent('admin_backup_downloaded', { actor: admin.id, severity: 'alert' });
+        res.writeHead(200, { 'content-type': 'application/vnd.sqlite3', 'content-disposition': `attachment; filename="hugokid-backup-${new Date().toISOString().slice(0, 10)}.db"`, 'content-length': data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return res.end(data);
+      } finally { await require('node:fs/promises').rm(file, { force: true }); }
+    }
     if (url.pathname === '/api/admin/android-download' && req.method === 'POST') {
       const admin = router.userFromReq(req);
       router.role(admin, 'superadmin');

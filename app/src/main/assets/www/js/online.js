@@ -104,7 +104,12 @@ HK.screens.superHome = (el) => {
       const st = { unpaid: ['coral', 'Unpaid'], pending: ['sun', 'Awaiting verification'], paid: ['teal', 'Paid'] };
       const accessLabels = { active: 'Active', pending: 'Awaiting payment', blocked: 'Suspended' };
       const accessAction = status => status === 'active' ? 'Suspend' : status === 'pending' ? 'Approve account' : 'Activate';
-      body.innerHTML = `<div class="stat-grid">
+      const store = s.storage || { persistent: true };
+      const since = store.since ? new Date(store.since).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      body.innerHTML = `${store.persistent ? '' : `<div class="card" role="alert" style="border:2px solid var(--coral);background:#FFF1EF">
+          <h3 style="color:var(--coral)">${icon('alert', 20)} Accounts are not being kept</h3>
+          <p>This server has no Railway Volume, so every update erases all accounts. In Railway, add a Volume with mount path <b>/data</b> to the <b>hugokid</b> service.</p></div>`}
+        <div class="stat-grid">
           ${statCard('School', s.schools, 'build', 'var(--blue)')}${statCard('Teachers', s.teachers, 'user', 'var(--teal)')}${statCard('Parents', s.parents, 'users', 'var(--coral)')}
           ${statCard('Students', s.children, 'star', 'var(--sun-d)')}${statCard('Homework', s.homework, 'file', '#7B61FF')}${statCard('Revenue (TSh)', paid.toLocaleString(), 'coin', 'var(--navy)')}</div>
         <div class="section-title">Schools</div><input class="field" id="school-search" aria-label="Search schools" placeholder="Search school name or phone"><div id="school-bulk"></div>
@@ -132,6 +137,11 @@ HK.screens.superHome = (el) => {
             <input class="field" id="tr" placeholder="Region (e.g. westeurope)" value="${esc(ttsCfg.region || '')}">
             <input class="field" id="tk" type="password" placeholder="Speech key" style="margin-top:8px">
             <div class="btn-row" style="margin-top:10px"><button class="btn" id="savetts">${icon('check', 18)} Save</button><button class="btn ghost" id="testtts">${icon('volume', 18)} Test voice</button></div></div>
+          <div class="card"><h3>Data and backup</h3>
+            <p style="font-size:13px">${store.persistent ? `${icon('check', 16)} Accounts are saved on permanent storage and stay after updates.` : 'Accounts are on temporary storage.'}${since ? ` Database in use since <b>${esc(since)}</b>. If this date changes after an update, tell your developer.` : ''}</p>
+            <button class="btn ghost" id="backup-download" style="margin-top:6px">${icon('download', 18)} Download backup</button>
+            <p class="muted" style="font-size:12px;margin-top:6px">A copy of all accounts, schools, children and homework records. Keep it somewhere safe and private, for example your own Google Drive. Download one each week.</p>
+            <p id="backup-status" role="status" class="muted"></p></div>
           <div class="card"><h3>Android download</h3>
             <p>Publish a signed HUGO KID APK using the same signing key as the previous public version.</p>
             <label class="label" for="android-apk">Android APK</label>
@@ -248,6 +258,21 @@ HK.screens.superHome = (el) => {
         }
       };
       $('#pw', body).onclick = () => HK.go('changePass');
+      $('#backup-download', body).onclick = async () => {
+        const button = $('#backup-download', body), status = $('#backup-status', body);
+        button.disabled = true; status.textContent = 'Preparing the backup…';
+        try {
+          const response = await fetch(Net.base() + '/api/admin/backup', { headers: { Authorization: 'Bearer ' + Net.token() } });
+          if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'The backup could not be made.');
+          const blob = await response.blob(), link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = (/filename="([^"]+)"/.exec(response.headers.get('content-disposition') || '') || [])[1] || 'hugokid-backup.db';
+          document.body.append(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          status.textContent = 'Backup downloaded.';
+        } catch (e) { status.textContent = e.message; }
+        finally { button.disabled = false; }
+      };
       const passkeyStatus = $('#passkey-status', body), passkeyAdd = $('#passkey-add', body);
       const day = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
       const loadPasskeys = async () => {

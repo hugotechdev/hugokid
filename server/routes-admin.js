@@ -14,6 +14,7 @@ route('GET', '/api/admin/stats', u => {
     children: q.get('SELECT count(*) n FROM children').n,
     homework: q.get('SELECT count(*) n FROM homework').n,
     submissions: q.get('SELECT count(*) n FROM submissions').n,
+    storage: require('./db').storageStatus(),
     list: q.all('SELECT id, name, type, region, district, phone, status, created FROM schools ORDER BY created DESC LIMIT 200').map(s => ({
       ...s, registration_pending: !!q.get("SELECT 1 FROM customer_registrations r JOIN users u ON u.id=r.user_id WHERE u.school_id=? AND u.role='school_admin' AND r.completed IS NULL", s.id), students: q.get('SELECT count(*) n FROM children WHERE school_id = ?', s.id).n,
     })),
