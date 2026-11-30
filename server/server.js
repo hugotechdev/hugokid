@@ -22,6 +22,7 @@ require('./routes-family');
 require('./routes-school');
 require('./routes-admin');
 require('./passkey');
+const mailer = require('./mailer');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
@@ -156,6 +157,12 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/download/HUGO-KID.apk' && ['GET', 'HEAD'].includes(req.method)) {
       return await sendAndroidApk(req, res);
+    }
+    /* "Stop update emails" link at the bottom of announcement emails. Billing and account emails still arrive. */
+    if (url.pathname === '/email/unsubscribe' && req.method === 'GET') {
+      const done = mailer.unsubscribe(url.searchParams.get('u'), url.searchParams.get('t'));
+      res.writeHead(done ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HUGO KID</title><body style="font-family:Arial,sans-serif;color:#0D2461;max-width:480px;margin:60px auto;padding:0 20px"><h2>HUGO KID</h2><p>${done ? 'You will no longer receive update emails. Emails about your invoices and account will still arrive.' : 'This link is not valid.'}</p></body>`);
     }
     /* Copy of all accounts, schools, children and homework records, for the administrator to keep safe. */
     if (url.pathname === '/api/admin/backup' && req.method === 'GET') {

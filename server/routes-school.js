@@ -252,6 +252,7 @@ route('POST', '/api/billing/:id/pay', async (u, b, req, p) => {
     db.exec('ROLLBACK');
     throw error;
   }
+  require('./mailer').kick();
   return { ok: true };
 });
 route('PUT', '/api/admin/plans', (u, b) => {
@@ -293,6 +294,7 @@ route('POST', '/api/admin/invoices/:id/status', (u, b, req, p) => {
     db.exec('ROLLBACK');
     throw error;
   }
+  require('./mailer').kick();
   return { ok: true };
 });
 route('PUT', '/api/admin/ai', (u, b) => {
