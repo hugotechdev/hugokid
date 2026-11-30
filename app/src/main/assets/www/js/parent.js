@@ -282,6 +282,7 @@ HK.screens.parentHome = (el, p) => {
           </div>
         </div>
         <details class="curriculum-parent" data-skill-report="${esc(c.id)}"><summary>Learning skills</summary><div>${Curriculum.summary(c)}</div></details>
+        ${c.place ? `<details class="curriculum-parent"><summary>Assessment result</summary><div>${placeReport(c)}</div></details>` : ''}
         <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
           <span class="chip-tag sun">${icon('star', 14)} Nyota ${c.stars || 0}</span>
           <span class="chip-tag blue">${icon('clock', 14)} Play today: ${used}/${limit} min</span>
@@ -312,6 +313,11 @@ HK.screens.parentHome = (el, p) => {
       </div>`;
     }).join('') + `<button class="btn block blue" id="addkid">${icon('plus', 22)} Ongeza mtoto</button>`;
 
+    $$('[data-place-again]', body).forEach(button => button.onclick = () => {
+      Store.setActive(button.dataset.placeAgain);
+      if (!Store.parent()?.pinHash) return HK.go('pin', { mode: 'create', forChildMode: true, openPlacement: true });
+      HK.go('placement');
+    });
     $$('[data-skill-report]',body).forEach(report=>report.ontoggle=()=>{
       if (!report.open) return;
       const child=Store.child(report.dataset.skillReport);

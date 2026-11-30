@@ -250,7 +250,7 @@ HK.screens.skillPractice = (el,p) => {
     const pictures=q.early && choices.every(choice=>hasPic(choice));
     layout(`<p class="chip-tag">Question ${index+1} of ${questions.length}</p>${q.context?'<p class="curriculum-context">'+esc(q.context)+'</p>':''}
       <h2 class="notr ${q.early?'early-q':''}">${esc(q.text)}</h2><button id="question-listen" class="btn small ghost">${icon('volume',18)} Listen</button>
-      <div class="skill-choices notr ${pictures?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}" aria-label="${esc(choice)}">${pictures?pic(choice,84)+'<span>'+esc(choice)+'</span>':esc(choice)}</button>`).join('')}</div>
+      <div class="skill-choices notr ${pictures?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost" data-choice="${i}" aria-label="${esc(choice)}">${pictures?pic(choice,84)+picCap(choice):esc(choice)}</button>`).join('')}</div>
       <button class="btn small ghost" id="practice-hint">Show a hint</button><p id="practice-feedback" aria-live="polite"></p>`);
     $('#question-listen',el).onclick=()=>speak([q.context,q.text,...choices].filter(Boolean).join(' '),'en-TZ');
     if (q.early) setTimeout(()=>{ if (el.isConnected) speak(q.text,'en-TZ'); },350);
