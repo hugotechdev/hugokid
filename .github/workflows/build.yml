@@ -11,6 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify API and SQLite workflows
+        run: npm test
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,11 +27,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      # Ufunguo wa kudumu: weka HK_KEYSTORE_B64, HK_KEYSTORE_PASSWORD, HK_KEY_ALIAS na HK_KEY_PASSWORD
+      # kwenye Settings -> Secrets and variables -> Actions. Bila hivyo, APK ya debug inajengwa.
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk HUGO-KID.apk
+        env:
+          HK_KEYSTORE_B64: ${{ secrets.HK_KEYSTORE_B64 }}
+          HK_KEYSTORE_PASSWORD: ${{ secrets.HK_KEYSTORE_PASSWORD }}
+          HK_KEY_ALIAS: ${{ secrets.HK_KEY_ALIAS }}
+          HK_KEY_PASSWORD: ${{ secrets.HK_KEY_PASSWORD }}
+        run: |
+          if [ -n "$HK_KEYSTORE_B64" ]; then
+            echo "$HK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hugokid.keystore"
+            export HK_KEYSTORE_FILE="$RUNNER_TEMP/hugokid.keystore"
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk HUGO-KID.apk
+            rm -f "$HK_KEYSTORE_FILE"
+          else
+            echo "::warning::HK_KEYSTORE_B64 haijawekwa: inajenga APK ya debug. Simu hazitaweza kusasisha kati ya builds."
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk HUGO-KID.apk
+          fi
+          echo "SHA-256 ya APK (weka kama HUGO_APK_SHA256 kwenye Railway):"
+          sha256sum HUGO-KID.apk
 
       - uses: actions/upload-artifact@v4
         with:
