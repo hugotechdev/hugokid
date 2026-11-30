@@ -268,3 +268,11 @@
 .admin-brand b { display: block; font: 800 22px var(--font-head); }
 .admin-brand span { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .admin-login-box h1 { font-size: 22px; margin: 0 0 6px; }
+
+/* Administrator sign-in: divider before the passkey button. */
+.or-line{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted,#6B7A99);font-size:13px}
+.or-line::before,.or-line::after{content:"";flex:1;height:1px;background:rgba(13,36,97,.14)}
+.passkey-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(13,36,97,.08)}
+.passkey-row:last-child{border-bottom:0}
+.passkey-row .grow{flex:1;min-width:0}
+.passkey-row small{display:block;color:var(--muted,#6B7A99)}

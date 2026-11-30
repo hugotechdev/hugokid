@@ -286,6 +286,36 @@ function bindLockedDeviceControls(el) {
 
 /* Admin anawasha uthibitisho wa hatua mbili (MFA) mwenyewe mara ya kwanza */
 /* Signs in after the password was accepted, for any account that asked for a code. */
+/* Passkeys: sign in with the fingerprint, face or screen lock of this device (administrator only, in a browser). */
+const Passkey = {
+  b64: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  bytes: text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)),
+  supported: () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && !/appassets\.androidplatform\.net/.test(location.host)),
+  async signIn() {
+    const o = await Net.post('/api/login/passkey/options', {});
+    const cred = await navigator.credentials.get({ publicKey: { challenge: Passkey.bytes(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: 'required', allowCredentials: [] } });
+    if (!cred) throw new Error('No passkey was chosen.');
+    const r = cred.response;
+    return Net.post('/api/login/passkey', { id: Passkey.b64(cred.rawId), clientDataJSON: Passkey.b64(r.clientDataJSON), authenticatorData: Passkey.b64(r.authenticatorData), signature: Passkey.b64(r.signature), userHandle: r.userHandle ? Passkey.b64(r.userHandle) : '' });
+  },
+  async add(label) {
+    const o = await Net.post('/api/admin/passkeys/options', {});
+    const cred = await navigator.credentials.create({ publicKey: {
+      ...o, challenge: Passkey.bytes(o.challenge), user: { ...o.user, id: Passkey.bytes(o.user.id) },
+      excludeCredentials: o.excludeCredentials.map(c => ({ ...c, id: Passkey.bytes(c.id) })),
+    } });
+    if (!cred) throw new Error('No passkey was created.');
+    const r = cred.response;
+    if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKey()) throw new Error('This browser cannot add passkeys. Use an up-to-date Chrome, Edge or Safari.');
+    return Net.post('/api/admin/passkeys', { id: Passkey.b64(cred.rawId), clientDataJSON: Passkey.b64(r.clientDataJSON), authenticatorData: Passkey.b64(r.getAuthenticatorData()), publicKey: Passkey.b64(r.getPublicKey()), algorithm: r.getPublicKeyAlgorithm(), label });
+  },
+  message(e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return 'The passkey was cancelled or timed out.';
+    if (e && e.name === 'InvalidStateError') return 'This device already has a passkey for HUGO KID.';
+    return (e && e.message) || 'The passkey did not work.';
+  },
+};
+
 async function finishSignIn(r) {
   if (r.mfa_setup) return HK.go('mfaSetup', { setup: r.setup, key: r.key, account: r.account });
   Net.acceptSession(r.token, r.user);
@@ -303,6 +333,8 @@ HK.screens.adminLogin = el => {
         <label class="label" for="admin-email">Email</label><input class="field" id="admin-email" type="email" autocomplete="username" maxlength="254">
         <label class="label" for="admin-pass">Password</label><input class="field" id="admin-pass" type="password" autocomplete="current-password" maxlength="128">
         <button class="btn block navy" id="admin-go" style="margin-top:18px">${icon('key', 20)} Continue</button>
+        ${Passkey.supported() ? `<div class="or-line"><span>or</span></div>
+        <button class="btn block ghost" id="admin-passkey">${icon('fingerprint', 20)} Sign in with a passkey</button>` : ''}
         <p class="muted" style="margin-top:12px">Parents, schools and teachers sign in from the main page.</p>
       </div></div>`;
   const go = async () => {
@@ -316,6 +348,15 @@ HK.screens.adminLogin = el => {
     } catch (e) { toast(e.message); button.disabled = false; }
   };
   $('#admin-go', el).onclick = go;
+  const passkeyButton = $('#admin-passkey', el);
+  if (passkeyButton) passkeyButton.onclick = async () => {
+    passkeyButton.disabled = true;
+    try {
+      const r = await Passkey.signIn();
+      if (!el.isConnected) return;
+      await finishSignIn(r);
+    } catch (e) { toast(Passkey.message(e)); passkeyButton.disabled = false; }
+  };
   $('#admin-pass', el).onkeydown = e => { if (e.key === 'Enter') go(); };
   $('#admin-email', el).focus();
 };
