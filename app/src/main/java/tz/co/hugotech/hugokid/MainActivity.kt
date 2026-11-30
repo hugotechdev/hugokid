@@ -119,6 +119,11 @@ class MainActivity : AppCompatActivity() {
 
     /* Request camera access before opening the media picker. */
     private var pendingChooser: Pair<Boolean, Array<String>>? = null
+    /* Android refuses "add device administrator" when it is opened as a new task, so it is opened for a result
+       from this activity. When the parent comes back, the page refreshes to show the new state. */
+    private val askAdmin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        if (pageReady) web.evaluateJavascript("window.HK && HK.onResume && HK.onResume()", null)
+    }
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         val p = pendingChooser
         pendingChooser = null
@@ -591,9 +596,10 @@ class MainActivity : AppCompatActivity() {
                 pauseForSetup(5)
                 val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, LearningMode.adminComponent(ctx))
-                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Inazuia mtoto kufuta HUGO KID bila ruhusa ya mzazi.")
+                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Stops the child from removing HUGO KID without a parent.")
                 }
-                tryStart(i)
+                try { askAdmin.launch(i) }
+                catch (e: Exception) { tryStart(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
             }
         }
 

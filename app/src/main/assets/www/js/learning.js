@@ -49,7 +49,7 @@ HK.screens.learningMode = (el) => {
   const step = (ok, title, sub, id) => `<div class="item" style="cursor:default">
       <div class="i-ic" style="background:${ok ? 'var(--teal)' : 'var(--line)'};color:${ok ? '#fff' : 'var(--muted)'}">${icon(ok ? 'check' : 'lock', 24)}</div>
       <div class="grow"><div class="i-title" style="font-size:15px">${title}</div><div class="i-sub">${sub}</div></div>
-      ${ok ? '<span class="chip-tag teal">✓ Allowed</span>' : id === 'p3' && !st.on ? '<span class="chip-tag">Set up later</span>' : `<button class="btn small blue" id="${id}">Ruhusu</button>`}</div>`;
+      ${ok ? '<span class="chip-tag teal">Allowed</span>' : id === 'p3' && !st.on ? '<span class="chip-tag">Set up later</span>' : `<button class="btn small blue" id="${id}">Ruhusu</button>`}</div>`;
   const ready = st.usageAccess && st.overlay;
 
   el.innerHTML = `

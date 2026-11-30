@@ -21,5 +21,5 @@ class BootReceiver : BroadcastReceiver() {
 /** Device administrator integration for parental controls. */
 class AdminReceiver : DeviceAdminReceiver() {
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence =
-        "HUGO KID inalinda simu ya mtoto. Mzazi pekee anaweza kuzima ulinzi huu."
+        "HUGO KID protects this child's phone. Only a parent should turn this protection off."
 }
