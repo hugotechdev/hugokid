@@ -26,7 +26,7 @@ const mailer = require('./mailer');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
 A.bootstrap();
 router.route('POST','/api/ws/ticket',(u,b,req)=>wsTickets.issue(A.tokenOf(req),b.child_id));
@@ -101,7 +101,7 @@ function readBody(req, limit) {
 }
 
 /* Text assets are compressed once per file version and kept in memory (about 300 KB for the whole app). */
-const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.ttf']);
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.ttf', '.txt', '.xml']);
 const packedCache = new Map();
 async function compressed(file, st, ext, accept = '') {
   if (!COMPRESSIBLE.has(ext) || st.size < 1024) return null;
@@ -230,7 +230,15 @@ const server = http.createServer(async (req, res) => {
     let p = decodeURIComponent(url.pathname);
     /* Short address that is easy to type with a TV remote in the Downloader app. */
     if (/^\/(tv|apk)\/?$/i.test(p)) { res.writeHead(302, { location: '/download/HUGO-KID.apk', 'cache-control': 'no-store' }); return res.end(); }
-    if (p === '/download' || p === '/download/') p = '/download.html';
+    /* Google Search Console: set GOOGLE_SITE_VERIFICATION in Railway to the file name Google gives (googleXXXX.html). */
+    const gsv = (process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+    if (gsv && /^google[a-z0-9]+\.html$/i.test(gsv) && p === '/' + gsv) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('google-site-verification: ' + gsv); }
+    /* Public page for search engines, in English and Kiswahili addresses. */
+    if (/^\/(kids-games|michezo-ya-watoto|about|kids-learning-app)\/?$/i.test(p)) {
+      if (!/^\/kids-games$/.test(p)) { res.writeHead(301, { location: '/kids-games' }); return res.end(); }
+      p = '/about.html';
+    }
+    else if (p === '/download' || p === '/download/') p = '/download.html';
     else if (p === '/' || !path.extname(p)) p = '/index.html';
     const file = path.normalize(path.join(WEB, p));
     if (p.includes('\0') || !file.startsWith(WEB + path.sep)) { res.writeHead(404); return res.end('Not found'); }
@@ -247,6 +255,8 @@ const server = http.createServer(async (req, res) => {
     const cache = versioned ? 'public, max-age=31536000, immutable' : code ? 'no-cache' : 'public, max-age=604800';
     const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag, 'cache-control': cache, vary: 'accept-encoding' };
     if (ext === '.html') head['content-security-policy'] = PAGE_POLICY;
+    /* Admin and account pages stay out of search results. */
+    if (ext === '.html' && /^\/(admin|api)\b/.test(url.pathname)) head['x-robots-tag'] = 'noindex, nofollow';
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
     const packed = await compressed(file, st, ext, req.headers['accept-encoding']);
     if (packed) {
