@@ -297,3 +297,5 @@
 .result-tips{margin:8px 0 0;padding-left:20px;line-height:1.5}
 .result-tips li+li{margin-top:6px}
 .result-advice{margin-top:8px}
+.update-card{border:2px solid #1EA7F0;background:#EEF8FF}
+.update-ic{width:44px;height:44px;border-radius:14px;background:#1EA7F0;color:#fff;display:grid;place-items:center;flex:none}

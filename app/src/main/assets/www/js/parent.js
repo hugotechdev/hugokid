@@ -245,6 +245,11 @@ HK.screens.parentHome = (el, p) => {
     if (t === 'hw') renderHw(body);
     if (t === 'set') renderSettings(body);
     if (t === 'school') renderParentSchool(body);
+    if (t === 'kids' || t === 'set') {
+      const addCard = () => { if (!$('.update-card', body) && AppUpdate.info) { body.insertAdjacentHTML('afterbegin', AppUpdate.card()); AppUpdate.bind(body); } };
+      addCard();
+      AppUpdate.check(true).then(addCard);
+    }
   };
   tabs.forEach(b => b.onclick = () => { Sfx.tap(); show(b.dataset.t); });
 

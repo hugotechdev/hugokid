@@ -179,6 +179,11 @@ const server = http.createServer(async (req, res) => {
         return res.end(data);
       } finally { await require('node:fs/promises').rm(file, { force: true }); }
     }
+    if (url.pathname === '/api/ci/android-release' && req.method === 'POST') {
+      limits.hit('ci-ip:' + limits.clientIp(req), 20, 60 * 60e3, 'Too many uploads. Try again later.');
+      const bytes = await readBody(req, MAX_APK);
+      return json(res, 200, await require('./android-download').publishFromBuild(req, bytes));
+    }
     if (url.pathname === '/api/admin/android-download' && req.method === 'POST') {
       const admin = router.userFromReq(req);
       router.role(admin, 'superadmin');
@@ -223,6 +228,8 @@ const server = http.createServer(async (req, res) => {
 
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { allow: 'GET, HEAD' }); return res.end(); }
     let p = decodeURIComponent(url.pathname);
+    /* Short address that is easy to type with a TV remote in the Downloader app. */
+    if (/^\/(tv|apk)\/?$/i.test(p)) { res.writeHead(302, { location: '/download/HUGO-KID.apk', 'cache-control': 'no-store' }); return res.end(); }
     if (p === '/download' || p === '/download/') p = '/download.html';
     else if (p === '/' || !path.extname(p)) p = '/index.html';
     const file = path.normalize(path.join(WEB, p));

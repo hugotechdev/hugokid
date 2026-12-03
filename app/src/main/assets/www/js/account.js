@@ -23,7 +23,7 @@ HK.screens.welcome = (el) => {
       <button class="btn block blue" id="parent">Create a parent account</button>
       <button class="btn block navy" id="school">School or teacher</button>
       <button class="link-btn" id="login"><b>Sign in</b></button>
-      ${IS_WEB ? '<a class="btn block ghost" href="/download">Download APK</a>' : ''}
+      ${IS_WEB ? `<a class="btn block ghost" href="/download">${icon('download', 20)} Get the app</a>` : ''}
     </div>
   </div>`;
   $('#parent', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'parent', tab: 'register' }); };
