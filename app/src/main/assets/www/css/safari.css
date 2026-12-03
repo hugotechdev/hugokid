@@ -656,3 +656,89 @@
 .animal-card span {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;min-height:42px}
 .animal-card svg {flex:none}
 .guide-thumb {width:48px;height:48px;object-fit:contain;border-radius:12px;display:block}
+
+/* ---------- Welcome screen ---------- */
+.welcome .welcome-wrap { width: 100%; }
+.welcome .w-intro { display: none; }
+.welcome .w-card { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; }
+.welcome .hk-logo { margin-bottom: 14px; }
+.welcome .w-mobile-lead { margin: 0 0 22px; max-width: 300px; text-align: center; color: var(--navy-2); font-size: 15.5px; line-height: 1.45; }
+.welcome .actions { gap: 11px; }
+.welcome .actions .btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.welcome .actions .btn svg { flex: none; }
+.welcome .w-get { text-decoration: none; color: var(--navy); }
+.welcome .link-btn { color: var(--muted); font-weight: 500; padding: 8px; }
+.welcome .w-devices { margin: -2px 0 0; text-align: center; color: var(--muted); font-size: 12.5px; letter-spacing: .2px; }
+.welcome .w-trust { margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+.welcome .w-about { margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+@media (min-width: 900px) {
+  body:has(#app.is-welcome)::after { display: none !important; }
+  body:not(.is-dash) #app.is-welcome {
+    width: min(1040px, calc(100vw - 56px));
+    height: min(620px, calc(100vh - 40px));
+    top: 50%; transform: translate(-50%, -50%);
+  }
+  .screen.welcome { background: #FFFDF8; }
+  .welcome > .welcome-wrap {
+    display: grid; grid-template-columns: 1.1fr 1fr; align-items: stretch; gap: 0;
+    height: 100%; padding: 0; overflow: hidden;
+  }
+  .welcome .w-intro {
+    display: block; position: relative; overflow: hidden; text-align: left;
+    padding: 48px 0 0 52px; background: #FFE7A8;
+  }
+  .welcome .w-intro::before {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+    background: url('../img/safari/bg-serengeti.webp') center 80% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%); mask-image: linear-gradient(to bottom, transparent, #000 35%);
+  }
+  .welcome .w-title { position: relative; margin: 0 40px 14px 0; font: 800 clamp(30px, 3.2vw, 42px)/1.06 var(--font-head); color: #0D2461; letter-spacing: -.5px; }
+  .welcome .w-mark { position: relative; white-space: nowrap; }
+  .welcome .w-mark::after {
+    content: ""; position: absolute; left: -4px; right: -6px; bottom: -6px; height: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9c40-6 95-8 194-3' fill='none' stroke='%23E8566C' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  .welcome .w-lead { position: relative; margin: 0 44px 0 0; max-width: 30em; color: #3A4D80; font-size: 15.5px; line-height: 1.5; }
+  .welcome .w-stage { position: absolute; left: 0; right: 0; bottom: 0; height: 58%; }
+  .welcome .w-phone {
+    position: absolute; left: 50%; bottom: -70px; width: 190px; margin-left: -95px; transform: rotate(-6deg);
+    border: 7px solid #0D2461; border-radius: 30px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 40px -18px rgba(13, 36, 97, .55);
+  }
+  .welcome .w-phone img { display: block; width: 100%; height: auto; }
+  .welcome .w-m1 { position: absolute; left: 6%; bottom: 8px; height: 150px; filter: drop-shadow(0 10px 10px rgba(60,40,10,.25)); }
+  .welcome .w-m2 { position: absolute; right: 5%; bottom: 6px; height: 128px; filter: drop-shadow(0 10px 10px rgba(60,40,10,.25)); }
+  .welcome .w-m3 { position: absolute; right: 14%; top: 0; height: 74px; transform: rotate(10deg); animation: hkTwinkle 3.4s ease-in-out infinite; }
+  .welcome .w-card { max-width: none; justify-content: center; padding: 30px 48px; overflow-y: auto; scrollbar-width: none; }
+  .welcome .w-card::-webkit-scrollbar { display: none; }
+  .welcome .w-card .actions { max-width: 350px; }
+  .welcome .w-mobile-lead { display: none; }
+  .welcome .hk-logo { margin-block: 0 26px; }
+}
+@media (min-width: 900px) and (max-height: 640px) {
+  .welcome .w-intro { padding-top: 32px; }
+  .welcome .w-phone { width: 160px; margin-left: -80px; }
+  .welcome .w-m1 { height: 118px; } .welcome .w-m2 { height: 100px; } .welcome .w-m3 { height: 56px; }
+}
+
+/* Welcome: entrance and gentle movement */
+@keyframes wUp { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes wDraw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes wPhone { from { opacity: 0; transform: translateY(90px) rotate(-6deg); } to { opacity: 1; transform: rotate(-6deg); } }
+@keyframes wPop { from { opacity: 0; transform: scale(.5) translateY(30px); } to { opacity: 1; transform: none; } }
+@media (min-width: 900px) {
+  .welcome .w-title { animation: wUp .8s cubic-bezier(.2, .7, .2, 1) both; }
+  .welcome .w-mark::after { animation: wDraw .7s .7s ease-out both; }
+  .welcome .w-lead { animation: wUp .8s .15s cubic-bezier(.2, .7, .2, 1) both; }
+  .welcome .w-phone { animation: wPhone 1s .3s cubic-bezier(.2, .8, .2, 1) both; }
+  .welcome .w-m1 { animation: wPop .7s .6s cubic-bezier(.3, 1.5, .5, 1) both, wBob 4.2s 1.4s ease-in-out infinite; }
+  .welcome .w-m2 { animation: wPop .7s .75s cubic-bezier(.3, 1.5, .5, 1) both, wBob 3.8s 1.6s ease-in-out infinite; }
+  .welcome .w-card .actions > * { animation: wUp .6s cubic-bezier(.2, .7, .2, 1) both; }
+  .welcome .w-card .actions > :nth-child(2) { animation-delay: .08s; } .welcome .w-card .actions > :nth-child(3) { animation-delay: .16s; }
+  .welcome .w-card .actions > :nth-child(4) { animation-delay: .24s; } .welcome .w-card .actions > :nth-child(5) { animation-delay: .3s; }
+  .welcome .actions .btn { transition: transform .15s ease, box-shadow .15s ease; }
+  .welcome .actions .btn:hover { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) { .welcome * { animation: none !important; } }
