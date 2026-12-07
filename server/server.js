@@ -26,6 +26,32 @@ const mailer = require('./mailer');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
+/* Older browsers (smart TVs, old phones) get copies of the JavaScript and CSS made by scripts/build-legacy.cjs.
+   A copy is only used while it still matches its source file, so a forgotten rebuild never serves stale code. */
+const LEGACY = path.join(__dirname, 'legacy');
+const LEGACY_OK = (() => {
+  const ok = new Set();
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(LEGACY, 'manifest.json'), 'utf8'));
+    for (const [rel, hash] of Object.entries(list)) {
+      try {
+        const now = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(WEB, rel))).digest('hex');
+        if (now === hash && fs.existsSync(path.join(LEGACY, rel))) ok.add('/' + rel);
+      } catch {}
+    }
+  } catch {}
+  return ok;
+})();
+function oldBrowser(ua = '') {
+  if (/Tizen|Web0S|webOS|SMART-TV|SmartTV|NetCast|HbbTV|BRAVIA|VIDAA|Roku|AFT[A-Z]/i.test(ua)) return true;
+  let m = ua.match(/(?:Chrome|Chromium|CriOS)\/(\d+)/);
+  if (m) return +m[1] < 90;
+  m = ua.match(/Firefox\/(\d+)/);
+  if (m) return +m[1] < 90;
+  m = ua.match(/Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari/);
+  if (m) return +m[1] < 15;
+  return false;
+}
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
 A.bootstrap();
@@ -240,8 +266,10 @@ const server = http.createServer(async (req, res) => {
     }
     else if (p === '/download' || p === '/download/') p = '/download.html';
     else if (p === '/' || !path.extname(p)) p = '/index.html';
-    const file = path.normalize(path.join(WEB, p));
+    let file = path.normalize(path.join(WEB, p));
     if (p.includes('\0') || !file.startsWith(WEB + path.sep)) { res.writeHead(404); return res.end('Not found'); }
+    const legacy = /\.(js|css)$/.test(p) && LEGACY_OK.has(p) && oldBrowser(req.headers['user-agent']);
+    if (legacy) file = path.join(LEGACY, p);
     const st = await fs.promises.stat(file).catch(error => {
       if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null;
       throw error;
@@ -253,11 +281,11 @@ const server = http.createServer(async (req, res) => {
     /* Files requested with ?v= change name on every release, so the browser may keep them for a year. */
     const versioned = url.searchParams.has('v') && ext !== '.html';
     const cache = versioned ? 'public, max-age=31536000, immutable' : code ? 'no-cache' : 'public, max-age=604800';
-    const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag, 'cache-control': cache, vary: 'accept-encoding' };
+    const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag: legacy ? etag.replace('"', '"L') : etag, 'cache-control': cache, vary: /\.(js|css)$/.test(p) ? 'accept-encoding, user-agent' : 'accept-encoding' };
     if (ext === '.html') head['content-security-policy'] = PAGE_POLICY;
     /* Admin and account pages stay out of search results. */
     if (ext === '.html' && /^\/(admin|api)\b/.test(url.pathname)) head['x-robots-tag'] = 'noindex, nofollow';
-    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    if (req.headers['if-none-match'] === head.etag) { res.writeHead(304, head); return res.end(); }
     const packed = await compressed(file, st, ext, req.headers['accept-encoding']);
     if (packed) {
       res.writeHead(200, { ...head, 'content-encoding': packed.encoding, 'content-length': packed.body.length });
