@@ -57,6 +57,8 @@ jobs:
           "$BT/zipalign" -c -P 16 4 HUGO-KID.apk && echo "zipalign OK"
           "$BT/apksigner" verify --verbose --print-certs HUGO-KID.apk | grep -v '^WARNING'
           "$BT/aapt2" dump badging HUGO-KID.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|application-icon-160|launchable)"
+          keytool -printcert -jarfile HUGO-KID.apk | grep -vE "SHA1|SHA256|Owner|Issuer|^\s*$" || true
+          unzip -l HUGO-KID.apk | grep -iE "META-INF|resources.arsc|classes" || true
 
       - uses: actions/upload-artifact@v6
         with:
