@@ -22,10 +22,37 @@ require('./routes-family');
 require('./routes-school');
 require('./routes-admin');
 require('./passkey');
+const mailer = require('./mailer');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+/* Older browsers (smart TVs, old phones) get copies of the JavaScript and CSS made by scripts/build-legacy.cjs.
+   A copy is only used while it still matches its source file, so a forgotten rebuild never serves stale code. */
+const LEGACY = path.join(__dirname, 'legacy');
+const LEGACY_OK = (() => {
+  const ok = new Set();
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(LEGACY, 'manifest.json'), 'utf8'));
+    for (const [rel, hash] of Object.entries(list)) {
+      try {
+        const now = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(WEB, rel))).digest('hex');
+        if (now === hash && fs.existsSync(path.join(LEGACY, rel))) ok.add('/' + rel);
+      } catch {}
+    }
+  } catch {}
+  return ok;
+})();
+function oldBrowser(ua = '') {
+  if (/Tizen|Web0S|webOS|SMART-TV|SmartTV|NetCast|HbbTV|BRAVIA|VIDAA|Roku|AFT[A-Z]/i.test(ua)) return true;
+  let m = ua.match(/(?:Chrome|Chromium|CriOS)\/(\d+)/);
+  if (m) return +m[1] < 90;
+  m = ua.match(/Firefox\/(\d+)/);
+  if (m) return +m[1] < 90;
+  m = ua.match(/Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari/);
+  if (m) return +m[1] < 15;
+  return false;
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
 A.bootstrap();
 router.route('POST','/api/ws/ticket',(u,b,req)=>wsTickets.issue(A.tokenOf(req),b.child_id));
@@ -100,7 +127,7 @@ function readBody(req, limit) {
 }
 
 /* Text assets are compressed once per file version and kept in memory (about 300 KB for the whole app). */
-const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.ttf']);
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.ttf', '.txt', '.xml']);
 const packedCache = new Map();
 async function compressed(file, st, ext, accept = '') {
   if (!COMPRESSIBLE.has(ext) || st.size < 1024) return null;
@@ -157,6 +184,32 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/download/HUGO-KID.apk' && ['GET', 'HEAD'].includes(req.method)) {
       return await sendAndroidApk(req, res);
     }
+    /* "Stop update emails" link at the bottom of announcement emails. Billing and account emails still arrive. */
+    if (url.pathname === '/email/unsubscribe' && req.method === 'GET') {
+      const done = mailer.unsubscribe(url.searchParams.get('u'), url.searchParams.get('t'));
+      res.writeHead(done ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HUGO KID</title><body style="font-family:Arial,sans-serif;color:#0D2461;max-width:480px;margin:60px auto;padding:0 20px"><h2>HUGO KID</h2><p>${done ? 'You will no longer receive update emails. Emails about your invoices and account will still arrive.' : 'This link is not valid.'}</p></body>`);
+    }
+    /* Copy of all accounts, schools, children and homework records, for the administrator to keep safe. */
+    if (url.pathname === '/api/admin/backup' && req.method === 'GET') {
+      const admin = router.userFromReq(req);
+      router.role(admin, 'superadmin');
+      if (admin.must_change) throw new router.HttpError(403, 'Change your temporary password before continuing.');
+      const { db } = require('./db');
+      const file = require('node:path').join(require('node:os').tmpdir(), 'hk-backup-' + require('node:crypto').randomUUID() + '.db');
+      try {
+        db.prepare('VACUUM INTO ?').run(file);
+        const data = await require('node:fs/promises').readFile(file);
+        require('./security-events').securityEvent('admin_backup_downloaded', { actor: admin.id, severity: 'alert' });
+        res.writeHead(200, { 'content-type': 'application/vnd.sqlite3', 'content-disposition': `attachment; filename="hugokid-backup-${new Date().toISOString().slice(0, 10)}.db"`, 'content-length': data.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        return res.end(data);
+      } finally { await require('node:fs/promises').rm(file, { force: true }); }
+    }
+    if (url.pathname === '/api/ci/android-release' && req.method === 'POST') {
+      limits.hit('ci-ip:' + limits.clientIp(req), 20, 60 * 60e3, 'Too many uploads. Try again later.');
+      const bytes = await readBody(req, MAX_APK);
+      return json(res, 200, await require('./android-download').publishFromBuild(req, bytes));
+    }
     if (url.pathname === '/api/admin/android-download' && req.method === 'POST') {
       const admin = router.userFromReq(req);
       router.role(admin, 'superadmin');
@@ -201,10 +254,22 @@ const server = http.createServer(async (req, res) => {
 
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { allow: 'GET, HEAD' }); return res.end(); }
     let p = decodeURIComponent(url.pathname);
-    if (p === '/download' || p === '/download/') p = '/download.html';
+    /* Short address that is easy to type with a TV remote in the Downloader app. */
+    if (/^\/(tv|apk)\/?$/i.test(p)) { res.writeHead(302, { location: '/download/HUGO-KID.apk', 'cache-control': 'no-store' }); return res.end(); }
+    /* Google Search Console: set GOOGLE_SITE_VERIFICATION in Railway to the file name Google gives (googleXXXX.html). */
+    const gsv = (process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+    if (gsv && /^google[a-z0-9]+\.html$/i.test(gsv) && p === '/' + gsv) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('google-site-verification: ' + gsv); }
+    /* Public page for search engines, in English and Kiswahili addresses. */
+    if (/^\/(kids-games|michezo-ya-watoto|about|kids-learning-app)\/?$/i.test(p)) {
+      if (!/^\/kids-games$/.test(p)) { res.writeHead(301, { location: '/kids-games' }); return res.end(); }
+      p = '/about.html';
+    }
+    else if (p === '/download' || p === '/download/') p = '/download.html';
     else if (p === '/' || !path.extname(p)) p = '/index.html';
-    const file = path.normalize(path.join(WEB, p));
+    let file = path.normalize(path.join(WEB, p));
     if (p.includes('\0') || !file.startsWith(WEB + path.sep)) { res.writeHead(404); return res.end('Not found'); }
+    const legacy = /\.(js|css)$/.test(p) && LEGACY_OK.has(p) && oldBrowser(req.headers['user-agent']);
+    if (legacy) file = path.join(LEGACY, p);
     const st = await fs.promises.stat(file).catch(error => {
       if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null;
       throw error;
@@ -216,9 +281,11 @@ const server = http.createServer(async (req, res) => {
     /* Files requested with ?v= change name on every release, so the browser may keep them for a year. */
     const versioned = url.searchParams.has('v') && ext !== '.html';
     const cache = versioned ? 'public, max-age=31536000, immutable' : code ? 'no-cache' : 'public, max-age=604800';
-    const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag, 'cache-control': cache, vary: 'accept-encoding' };
+    const head = { 'content-type': MIME[ext] || 'application/octet-stream', etag: legacy ? etag.replace('"', '"L') : etag, 'cache-control': cache, vary: /\.(js|css)$/.test(p) ? 'accept-encoding, user-agent' : 'accept-encoding' };
     if (ext === '.html') head['content-security-policy'] = PAGE_POLICY;
-    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    /* Admin and account pages stay out of search results. */
+    if (ext === '.html' && /^\/(admin|api)\b/.test(url.pathname)) head['x-robots-tag'] = 'noindex, nofollow';
+    if (req.headers['if-none-match'] === head.etag) { res.writeHead(304, head); return res.end(); }
     const packed = await compressed(file, st, ext, req.headers['accept-encoding']);
     if (packed) {
       res.writeHead(200, { ...head, 'content-encoding': packed.encoding, 'content-length': packed.body.length });

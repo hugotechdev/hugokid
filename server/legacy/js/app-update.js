@@ -1,0 +1,99 @@
+const AppUpdate = {
+  info: null,
+  checkedAt: 0,
+  overlay: null,
+  native() {
+    return !!(window.HugoNative && HugoNative.appVersion && HugoNative.installUpdate);
+  },
+  installed() {
+    try {
+      return Number(HugoNative.appVersion()) || 0;
+    } catch (e) {
+      return 0;
+    }
+  },
+  learningModeOn() {
+    try {
+      return !!(window.LM && LM.native() && LM.state().on);
+    } catch (e) {
+      return false;
+    }
+  },
+  async check(force = false) {
+    if (!this.native()) return null;
+    if (!force && Date.now() - this.checkedAt < 3 * 36e5) return this.info;
+    this.checkedAt = Date.now();
+    try {
+      const r = await fetch(Net.base() + "/api/android-download", { cache: "no-store" });
+      const info = r.ok ? await r.json() : null;
+      this.info = info && info.available && info.versionCode > this.installed() && /^[a-f0-9]{64}$/.test(info.sha256 || "") ? info : null;
+    } catch (e) {
+      this.info = null;
+    }
+    if (this.info && !force) this.offer();
+    return this.info;
+  },
+  /* Asks once a day for each new version; the parent area always shows it. */
+  offer() {
+    const info = this.info;
+    if (!info) return;
+    const key = "hk_update_later_" + info.versionCode;
+    if (Date.now() - (+localStorage.getItem(key) || 0) < 24 * 36e5) return;
+    if (document.querySelector(".overlay")) return;
+    const managed = this.learningModeOn() && Net.role() !== "parent";
+    modal(null, {
+      iconName: "nuru",
+      title: "A new version of HUGO KID is ready",
+      text: (info.versionName ? "Version ".concat(info.versionName) : "This version") + " brings new lessons and fixes. Updating takes about a minute and keeps all progress.",
+      buttons: managed ? [
+        { label: "Ask a parent to update", icon: "lock", onClick: () => HK.askParent() },
+        { label: "Later", cls: "ghost", onClick: () => localStorage.setItem(key, Date.now()) }
+      ] : [
+        { label: "Update now", icon: "download", onClick: () => this.start() },
+        { label: "Later", cls: "ghost", onClick: () => localStorage.setItem(key, Date.now()) }
+      ]
+    });
+  },
+  /* Card at the top of the parent area while an update is waiting. */
+  card() {
+    if (!this.info) return "";
+    return '<div class="card update-card" role="status"><div class="row" style="gap:12px;align-items:center">\n      <div class="update-ic">'.concat(icon("download", 24), '</div>\n      <div style="flex:1;min-width:0"><b>Update available').concat(this.info.versionName ? " · " + esc(this.info.versionName) : "", '</b><p class="muted" style="margin:2px 0 0;font-size:13px">New lessons and fixes. Progress is kept.</p></div>\n      <button class="btn small" data-app-update>Update</button></div></div>');
+  },
+  bind(root) {
+    $$("[data-app-update]", root).forEach((b) => b.onclick = () => this.start());
+  },
+  start() {
+    var _a;
+    if (!this.info) return;
+    (_a = this.overlay) == null ? void 0 : _a.remove();
+    const ov = document.createElement("div");
+    ov.className = "overlay";
+    ov.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="Updating HUGO KID">\n      <div style="display:flex;justify-content:center">'.concat(mascot("nuru", 90), '</div>\n      <h2>Updating HUGO KID</h2>\n      <p id="update-text">Downloading…</p>\n      <div class="result-track" style="margin:14px 0 4px"><span id="update-bar" style="width:0%"></span></div>\n      <div class="btn-row" style="flex-direction:column;gap:12px;margin-top:14px"><button class="btn block ghost" id="update-close">Close</button></div></div>');
+    document.getElementById("app").appendChild(ov);
+    ov.querySelector("#update-close").onclick = () => {
+      ov.remove();
+      this.overlay = null;
+    };
+    this.overlay = ov;
+    HugoNative.installUpdate(Net.base() + "/download/HUGO-KID.apk", this.info.sha256);
+  },
+  /* Called by Android while it downloads and installs. */
+  status(state, detail) {
+    const ov = this.overlay;
+    const text = ov == null ? void 0 : ov.querySelector("#update-text"), bar = ov == null ? void 0 : ov.querySelector("#update-bar");
+    if (state === "progress") {
+      if (bar) bar.style.width = detail + "%";
+      if (text) text.textContent = "Downloading… ".concat(detail, "%");
+      return;
+    }
+    if (state === "installing") {
+      if (bar) bar.style.width = "100%";
+      if (text) text.textContent = detail;
+      return;
+    }
+    if (text) text.textContent = detail;
+    else toast(detail);
+  }
+};
+window.HK_onUpdate = (state, detail) => AppUpdate.status(state, detail);
+addEventListener("DOMContentLoaded", () => setTimeout(() => AppUpdate.check(), 5e3));

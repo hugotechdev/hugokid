@@ -1,0 +1,126 @@
+[data-screen^=appBuilder] .topbar h1 {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.builder-body {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.builder-hero {
+  background:
+    linear-gradient(
+      135deg,
+      #172850,
+      #4253a6);
+  margin: 6px 0 16px;
+}
+.builder-hero p {
+  margin-top: 6px;
+}
+.builder-progress {
+  font-weight: 800;
+  margin: 12px 2px;
+}
+.builder-lesson {
+  text-align: left;
+}
+.builder-lesson small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.builder-lesson:disabled {
+  cursor: default;
+}
+.builder-section h2,
+.builder-section h3 {
+  font-size: 1.13rem;
+  margin: 0 0 8px;
+}
+.builder-section {
+  margin: 10px 0 14px;
+}
+.builder-code,
+.builder-prompt {
+  margin: 12px 0;
+  padding: 13px;
+  border-radius: 12px;
+  overflow-wrap: break-word;
+}
+.builder-code {
+  background: #172850;
+  color: #f4f8fd;
+  font: 0.88rem/1.65 monospace;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.builder-prompt {
+  background: #edf2ff;
+  color: #172850;
+}
+.builder-options,
+.builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.builder-options > button {
+  margin-bottom: 6px;
+}
+.builder-actions > button {
+  margin: 0 8px 6px 0;
+}
+.builder-body [hidden] {
+  display: none;
+}
+.builder-status {
+  margin: 8px 0;
+  font-weight: 700;
+}
+.builder-status:empty {
+  display: none;
+}
+.builder-checks {
+  margin: 10px 0;
+  padding-inline-start: 22px;
+}
+.builder-review {
+  display: block;
+  margin: 14px 0;
+}
+.builder-flash {
+  background: #edf2ff;
+  color: #172850;
+  min-height: 114px;
+  padding: 16px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.builder-flash h3 {
+  margin: 8px 0 0;
+  overflow-wrap: break-word;
+}
+.builder-match {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.builder-match > div {
+  width: 48%;
+  min-width: 0;
+}
+.builder-match button {
+  min-height: 52px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.builder-match [aria-pressed=true] {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+.builder-match button:disabled {
+  opacity: 0.52;
+}
