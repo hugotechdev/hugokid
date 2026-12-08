@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4F8FD">
+  <title>HUGO KID</title>
+  <link rel="preload" href="fonts/Outfit-Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="img/logo-word.webp" as="image">
+  <link rel="preload" href="img/logo-book.webp" as="image">
+  <style>
+    /* Shown instantly while the app scripts load; HK.boot() replaces it. */
+    .hk-splash { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #F4F8FD; z-index: 1; }
+    .hk-splash .sp-mark { position: relative; width: 92px; height: 92px; }
+    .hk-splash .sp-mark img:first-child { width: 92px; height: auto; animation: sp-bob 1.6s ease-in-out infinite; }
+    .hk-splash .sp-mark img:last-child { position: absolute; width: 28px; left: 32px; top: -18px; animation: sp-spin 2.4s linear infinite; }
+    .hk-splash .sp-word { width: 190px; height: auto; }
+    .hk-splash .sp-bar { width: 150px; height: 6px; border-radius: 4px; background: #DCE6F3; overflow: hidden; }
+    .hk-splash .sp-bar i { display: block; width: 40%; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #0FB394, #1EA7F0); animation: sp-load 1.1s ease-in-out infinite; }
+    @keyframes sp-bob { 50% { transform: translateY(-6px); } }
+    @keyframes sp-spin { to { transform: rotate(360deg); } }
+    @keyframes sp-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+    @media (prefers-reduced-motion: reduce) { .hk-splash * { animation: none !important; } }
+  </style>
+  <link rel="stylesheet" href="css/style.css?v=2.10.4">
+  <link rel="stylesheet" href="css/safari.css?v=2.10.4">
+  <link rel="stylesheet" href="css/salad-story.css?v=2.10.4">
+  <link rel="stylesheet" href="css/adult.css?v=2.10.4">
+  <link rel="stylesheet" href="css/jungle-quest.css?v=2.10.4">
+  <link rel="stylesheet" href="css/curriculum.css?v=2.10.4">
+  <link rel="stylesheet" href="css/episodes.css?v=2.10.4">
+  <link rel="stylesheet" href="css/games-pro.css?v=2.10.4">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/mark.png">
+  <link rel="apple-touch-icon" href="img/mark.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+  <div id="app"><div class="hk-splash" role="status" aria-label="Loading HUGO KID"><div class="sp-mark"><img src="img/logo-book.webp" alt=""><img src="img/logo-star.webp" alt=""></div><img class="sp-word" src="img/logo-word.webp" alt="HUGO KID"><div class="sp-bar"><i></i></div></div></div>
+  <div id="toast"></div>
+
+  <script src="js/ui.js?v=2.10.4" defer></script>
+  <script src="js/pics.js?v=2.10.4" defer></script>
+  <script src="js/voice.js?v=2.10.4" defer></script>
+  <script src="js/storage.js?v=2.10.4" defer></script>
+  <script src="js/app.js?v=2.10.4" defer></script>
+  <script src="js/terms.js" defer></script>
+  <script src="js/net.js?v=2.10.4" defer></script>
+  <script src="js/ai.js?v=2.10.4" defer></script>
+  <script src="js/parent.js?v=2.10.4" defer></script>
+  <script src="js/child.js?v=2.10.4" defer></script>
+  <script src="js/homework.js?v=2.10.4" defer></script>
+  <script src="js/episode-content.js?v=2.10.4" defer></script>
+  <script src="js/game-fx.js?v=2.10.4" defer></script>
+  <script src="js/racing.js?v=2.10.4" defer></script>
+  <script src="js/content.js?v=2.10.4" defer></script>
+  <script src="js/tutorial.js?v=2.10.4" defer></script>
+  <script src="js/gamekit.js?v=2.10.4" defer></script>
+  <script src="js/game-episodes.js?v=2.10.4" defer></script>
+  <script src="js/games-learn.js?v=2.10.4" defer></script>
+  <script src="js/games-fun.js?v=2.10.4" defer></script>
+  <script src="js/adventures.js?v=2.10.4" defer></script>
+  <script src="js/jungle-quest.js?v=2.10.4" defer></script>
+  <script src="js/lessons.js?v=2.10.4" defer></script>
+  <script src="js/ai-studio.js?v=2.10.4" defer></script>
+  <script src="js/learning.js?v=2.10.4" defer></script>
+  <script src="js/animals.js?v=2.10.4" defer></script>
+  <script src="js/assessment.js?v=2.10.4" defer></script>
+  <script src="js/modes.js?v=2.10.4" defer></script>
+  <script src="js/salad-story.js?v=2.10.4" defer></script>
+  <script src="js/safari-series.js?v=2.10.4" defer></script>
+  <script src="js/home.js?v=2.10.4" defer></script>
+  <script src="js/schoolhw.js?v=2.10.4" defer></script>
+  <script src="js/account.js?v=2.10.4" defer></script>
+  <script src="js/registration.js" defer></script>
+  <script src="js/school.js?v=2.10.4" defer></script>
+  <script src="js/online.js?v=2.10.4" defer></script>
+  <script src="js/together.js?v=2.10.4" defer></script>
+  <script src="js/i18n-en.js?v=2.10.4" defer></script>
+  <script src="js/i18n.js?v=2.10.4" defer></script>
+  <script src="js/devices.js?v=2.10.4" defer></script>
+  <script src="js/curriculum-content.js?v=2.10.4" defer></script>
+  <script src="js/curriculum-state.js?v=2.10.4" defer></script>
+  <script src="js/curriculum.js?v=2.10.4" defer></script>
+  <script src="js/episode-play.js?v=2.10.4" defer></script>
+  <script src="js/boot.js?v=2.10.4" defer></script>
+</body>
+</html>
