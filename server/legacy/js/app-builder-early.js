@@ -184,7 +184,7 @@ function appBuilderEarly(body, project, saved, persist) {
   const child = Store.active() || {};
   const age = child.birth ? ageYears(child.birth) : 5;
   const words = age >= 5;
-  let lang = story.english ? "en" : saved && saved.storyLang || child.storyLang || "sw";
+  const lang = "en";
   const L = (v) => v && (v[lang] || v.en) || "";
   const say = (text, after) => {
     try {
@@ -204,29 +204,16 @@ function appBuilderEarly(body, project, saved, persist) {
   };
   const big = (key, cls = "") => story.type === "order" && WASH_SCENES[key] ? '<div class="st-scene '.concat(cls, '">').concat(WASH_SCENES[key], "</div>") : '<div class="st-scene st-pic '.concat(cls, '">').concat(earlyPicture(key), "</div>");
   const friendImg = (size, cls = "") => '<img class="st-friend '.concat(cls, '" src="img/safari/').concat(story.friend, '.webp" alt="" width="').concat(size, '" height="').concat(size, '">');
-  const keep = (extra) => persist(Object.assign({}, saved || {}, { storyLang: lang }, extra || {}));
+  const keep = (extra) => persist(Object.assign({}, saved || {}, extra || {}));
   function frame(inner, { dots = 0, at = 0 } = {}) {
     body.innerHTML = '<div class="st">\n      <div class="st-top">\n        '.concat(dots ? '<div class="st-dots">'.concat(Array.from({ length: dots }, (_, i) => '<i class="'.concat(i < at ? "done" : i === at ? "now" : "", '"></i>')).join(""), "</div>") : "<span></span>", '\n        <button class="st-round" id="st-say" aria-label="Listen again">').concat(icon("volume", 24), "</button>\n      </div>").concat(inner, "</div>");
   }
   function start() {
-    frame('<div class="st-hello">'.concat(friendImg(220, "st-bounce"), '<div class="st-bubble">').concat(icon("volume", 22), "</div></div>\n      ").concat(story.english ? "" : '<div class="st-lang" role="group" aria-label="Voice language"><button class="'.concat(lang === "sw" ? "on" : "", '" data-lang="sw">Kiswahili</button><button class="').concat(lang === "en" ? "on" : "", '" data-lang="en">English</button></div>'), '\n      <button class="st-go" id="st-go" aria-label="Start">').concat(icon("play", 44), "</button>"));
+    frame('<div class="st-hello">'.concat(friendImg(220, "st-bounce"), '<div class="st-bubble">').concat(icon("volume", 22), '</div></div>\n      \n      <button class="st-go" id="st-go" aria-label="Start">').concat(icon("play", 44), "</button>"));
     const hello = () => say(L(story.hello));
     hello();
     $("#st-say", body).onclick = hello;
     $(".st-hello", body).onclick = hello;
-    $$("[data-lang]", body).forEach((b) => b.onclick = () => {
-      lang = b.dataset.lang;
-      keep();
-      try {
-        const c = Store.active();
-        if (c) {
-          c.storyLang = lang;
-          Store.saveChild(c);
-        }
-      } catch (e) {
-      }
-      start();
-    });
     $("#st-go", body).onclick = () => {
       Sfx.tap();
       story.type === "order" ? order(0) : story.type === "count" ? count(0, 0) : choose(0);
@@ -308,7 +295,7 @@ function appBuilderEarly(body, project, saved, persist) {
   }
   function finish() {
     const first = !(saved && saved.storyDone);
-    saved = Object.assign({}, saved || {}, { storyDone: true, storyLang: lang, plays: (saved && saved.plays || 0) + 1 });
+    saved = Object.assign({}, saved || {}, { storyDone: true, plays: (saved && saved.plays || 0) + 1 });
     persist(saved);
     if (first) {
       try {

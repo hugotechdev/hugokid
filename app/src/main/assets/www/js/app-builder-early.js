@@ -178,14 +178,14 @@ function appBuilderEarly(body, project, saved, persist) {
   const child = Store.active() || {};
   const age = child.birth ? ageYears(child.birth) : 5;
   const words = age >= 5;
-  let lang = story.english ? 'en' : (saved && saved.storyLang) || child.storyLang || 'sw';
+  const lang = 'en';
   const L = v => (v && (v[lang] || v.en)) || '';
   const say = (text, after) => { try { speak(text, lang); } catch {} if (after) setTimeout(after, Math.min(4200, 900 + String(text).length * 55)); };
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = list => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const big = (key, cls = '') => story.type === 'order' && WASH_SCENES[key] ? `<div class="st-scene ${cls}">${WASH_SCENES[key]}</div>` : `<div class="st-scene st-pic ${cls}">${earlyPicture(key)}</div>`;
   const friendImg = (size, cls = '') => `<img class="st-friend ${cls}" src="img/safari/${story.friend}.webp" alt="" width="${size}" height="${size}">`;
-  const keep = extra => persist(Object.assign({}, saved || {}, { storyLang: lang }, extra || {}));
+  const keep = extra => persist(Object.assign({}, saved || {}, extra || {}));
 
   function frame(inner, { dots = 0, at = 0 } = {}) {
     body.innerHTML = `<div class="st">
@@ -198,13 +198,12 @@ function appBuilderEarly(body, project, saved, persist) {
   /* ---------- Start: the friend asks for help ---------- */
   function start() {
     frame(`<div class="st-hello">${friendImg(220, 'st-bounce')}<div class="st-bubble">${icon('volume', 22)}</div></div>
-      ${story.english ? '' : `<div class="st-lang" role="group" aria-label="Voice language"><button class="${lang === 'sw' ? 'on' : ''}" data-lang="sw">Kiswahili</button><button class="${lang === 'en' ? 'on' : ''}" data-lang="en">English</button></div>`}
+      
       <button class="st-go" id="st-go" aria-label="Start">${icon('play', 44)}</button>`);
     const hello = () => say(L(story.hello));
     hello();
     $('#st-say', body).onclick = hello;
     $('.st-hello', body).onclick = hello;
-    $$('[data-lang]', body).forEach(b => b.onclick = () => { lang = b.dataset.lang; keep(); try { const c = Store.active(); if (c) { c.storyLang = lang; Store.saveChild(c); } } catch {} start(); });
     $('#st-go', body).onclick = () => { Sfx.tap(); story.type === 'order' ? order(0) : story.type === 'count' ? count(0, 0) : choose(0); };
   }
 
@@ -276,7 +275,7 @@ function appBuilderEarly(body, project, saved, persist) {
   /* ---------- Finish: thanks, stars, and the child's app ---------- */
   function finish() {
     const first = !(saved && saved.storyDone);
-    saved = Object.assign({}, saved || {}, { storyDone: true, storyLang: lang, plays: ((saved && saved.plays) || 0) + 1 });
+    saved = Object.assign({}, saved || {}, { storyDone: true, plays: ((saved && saved.plays) || 0) + 1 });
     persist(saved);
     if (first) { try { const c = Store.active(); if (c) { c.stars = (c.stars || 0) + 3; Store.saveChild(c); } } catch {} try { markMission('lesson'); } catch {} }
     frame(`<div class="st-end">${friendImg(200, 'st-jump')}

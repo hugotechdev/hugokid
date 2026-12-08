@@ -1,6 +1,6 @@
 {
   "name": "hugo-kid",
-  "version": "2.10.25",
+  "version": "2.10.26",
   "private": true,
   "description": "HUGO KID - Learn, Play, Grow (server + web app)",
   "scripts": {
