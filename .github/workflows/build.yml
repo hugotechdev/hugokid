@@ -105,3 +105,17 @@ jobs:
             }
             console.log("Published HUGO KID " + name + " (" + code + ").");
           ' "$response" "$code" "$version" "$checksum"
+
+      - name: Download the APK from the website and compare
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        run: |
+          want=$(sha256sum HUGO-KID.apk | cut -d ' ' -f 1)
+          for wait in 0 240; do
+            sleep $wait
+            curl -sS -D headers.txt -o site.apk https://kid.hugotech.co.tz/download/HUGO-KID.apk || true
+            got=$(sha256sum site.apk | cut -d ' ' -f 1)
+            echo "After ${wait}s: $(head -1 headers.txt | tr -d '\r'), $(stat -c %s site.apk) bytes, $(grep -i '^content-type' headers.txt | tr -d '\r')"
+            curl -sS https://kid.hugotech.co.tz/api/android-download; echo
+            if [ "$got" != "$want" ]; then echo "::error::The website gives a different file than this build (first bytes: $(head -c 80 site.apk | tr -dc '[:print:]'))"; exit 1; fi
+            echo "Website file matches this build."
+          done
