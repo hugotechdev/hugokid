@@ -139,6 +139,11 @@ printf '%s: OK\n' "$3"
   await api('DELETE', '/children/' + duplicate.id, pa);
   assert.equal((await get('/children', pa)).length, 2, 'a removed profile does not come back on other devices');
   await api('DELETE', '/children/' + duplicate.id, pa, undefined, 404);
+  const aiState = await get('/parent/ai', pa);
+  assert.equal(aiState.has_key, false);
+  assert.deepEqual(aiState.providers, ['gemini', 'claude', 'openai']);
+  await put('/parent/ai', pa, { provider: 'other', key: 'x'.repeat(30) }, aiState.can_store ? 400 : 409);
+  await get('/parent/ai', ta, 403);
   await put('/children/'+kidOne.id,otherParent.token,{name:'Profile name'},403);
   await put('/children/'+kidOne.id+'/progress',otherParent.token,{progress:{}},403);
   await get('/children/'+otherKid.id+'/homework',pa,403);

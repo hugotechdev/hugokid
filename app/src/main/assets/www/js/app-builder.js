@@ -37,6 +37,15 @@
     saveProgress(child, { projects: collection });
   };
   const codeBlock = code => `<pre class="builder-code" tabindex="0"><code>${esc(code)}</code></pre>`;
+  /* Std 1–4 see how the app works as picture blocks; Std 5–7 read the real code. */
+  const tierOf = activity => !activity ? 'full' : activity.level === 'first' ? 'simple' : activity.level === 'middle' ? 'guided' : 'full';
+  const BLOCKS = {
+    flashcards: [['hand', 'You tap a card'], ['repeat', 'The app remembers which side is showing'], ['eye', 'It shows the other side']],
+    matching: [['hand', 'You tap two cards'], ['help', 'The app checks if they are a pair'], ['check', 'A right pair stays matched']],
+    quiz: [['hand', 'You tap an answer'], ['help', 'The app checks if it is right'], ['star', 'A right answer adds points'], ['repeat', 'Restart sets the score to zero']],
+    adventure: [['hand', 'You choose a path'], ['flag', 'Your choice opens the next part'], ['star', 'Your second choice picks the ending']],
+  };
+  const blocksFor = kind => `<ol class="eb-blocks">${(BLOCKS[kind] || []).map(([ic, text]) => `<li><span class="eb-block-ic">${icon(ic, 18)}</span>${esc(text)}</li>`).join('')}</ol>`;
 
   function frame(el, title) {
     el.innerHTML = `<div class="topbar"><button class="icon-btn" id="builder-back" aria-label="Back">${icon('back')}</button><h1>${esc(title)}</h1></div>
@@ -191,6 +200,14 @@
     if (!child) return;
     const project = Object.prototype.hasOwnProperty.call(levelProjects, params.id) ? levelProjects[params.id] : null;
     if (!project) return HK.back();
+    /* Pre-primary: pictures, Nuru's voice and taps only. */
+    if (project.level === 'early') {
+      const started = Date.now();
+      appBuilderEarly(frame(el, project.title), project, savedProject(getProgress(child), project.id), data => {
+        if (Store.activeId() === child.id) saveProject(child, project.id, data);
+      });
+      return () => HK.addLearnTime(child, Math.round((Date.now() - started) / 1000));
+    }
     if (project.sample) return showWorkshop(el, child, project.kind, project);
     const started = Date.now();
     const body = frame(el, project.title);
@@ -211,6 +228,7 @@
 
   function showWorkshop(el, child, kind, activity) {
     const spec = activity ? Object.assign({}, projects[kind], { samples: { [activity.title]: activity.sample } }) : projects[kind];
+    const tier = tierOf(activity);
     const projectId = activity ? activity.id : kind;
     const canUseNuru = studioAllowed(child);
     const started = Date.now();
@@ -234,6 +252,7 @@
         <p class="builder-status" role="status" id="builder-build-status"></p>
       </section>
       <div id="builder-result"></div>`;
+    const briefSection = $('section', body);
     const topicControl = $('#builder-topic', body);
     const pointsControl = $('#builder-points', body);
     const revisionControl = $('#builder-revision', body);
@@ -260,14 +279,25 @@
     };
     const renderProject = project => {
       current = project;
-      if (kind === 'quiz') showPreview(target, child, project, projectId);
-      else showProject(target, child, projectId, spec, project);
+      if (kind === 'quiz') showPreview(target, child, project, projectId, tier);
+      else showProject(target, child, projectId, spec, project, tier, kind);
+      /* Younger pupils: try the app, then make it yours, then see how it works. */
+      if (tier !== 'full' && target.firstElementChild) target.firstElementChild.after(briefSection);
       showBrief();
     };
     const inputs = [topicControl, pointsControl, revisionControl].filter(Boolean);
     inputs.forEach(control => { control.onchange = showBrief; });
     if (current) renderProject(current);
     else showBrief();
+    /* Younger pupils try the finished app first; choosing a topic comes after. */
+    if (tier !== 'full') {
+      body.insertBefore(target, body.firstChild);
+      const h = $('h2', briefSection); if (h) h.textContent = 'Make it yours';
+    }
+    if (!current && tier !== 'full') {
+      const { topic, points } = selection();
+      renderProject(Object.assign({ topic, points, source: 'Ready to try' }, kind === 'quiz' ? { quiz: spec.samples[topic] } : { content: spec.samples[topic] }));
+    }
 
     sample.onclick = () => {
       const { topic, points } = selection();
@@ -310,7 +340,7 @@
     return () => HK.addLearnTime(child, Math.round((Date.now() - started) / 1000));
   }
 
-  function showProject(target, child, kind, spec, project) {
+  function showProject(target, child, kind, spec, project, tier = 'full', type = '') {
     const passed = new Set();
     target.innerHTML = `
       <section class="card builder-section">
@@ -318,7 +348,7 @@
         <div id="builder-play"></div>
       </section>
       <section class="card builder-section">
-        <h2>Read the code</h2><p>${spec.codeTip}</p>${codeBlock(spec.code)}
+        ${tier === 'full' ? `<h2>Read the code</h2><p>${spec.codeTip}</p>${codeBlock(spec.code)}` : `<h2>How your app works</h2>${blocksFor(type)}`}
       </section>
       <section class="card builder-section">
         <h2>Test your project</h2>
@@ -345,7 +375,7 @@
     };
   }
 
-  function showPreview(target, child, project, projectId) {
+  function showPreview(target, child, project, projectId, tier = 'full') {
     const { topic, points, quiz, source } = project;
     let score = 0;
     let questionIndex = 0;
@@ -363,9 +393,9 @@
         </div>
       </section>
       <section class="card builder-section">
-        <h2>Read the scoring code</h2>
+        ${tier === 'full' ? `<h2>Read the scoring code</h2>
         <p>Find the line that changes the score. Predict what happens if you tap a wrong choice.</p>
-        ${codeBlock(code)}
+        ${codeBlock(code)}` : `<h2>How your app works</h2>${blocksFor('quiz')}`}
       </section>
       <section class="card builder-section">
         <h2>Test your app</h2>

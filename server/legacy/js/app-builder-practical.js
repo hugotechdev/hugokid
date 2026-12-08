@@ -41,6 +41,16 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
     ruleValue: project.kind === "converter" ? project.factor : project.limit
   }, saved);
   const early = project.level === "early";
+  const tier = project.level === "first" ? "simple" : project.level === "middle" ? "guided" : "full";
+  const blocks = {
+    sequence: [["hand", "You tap a step"], ["help", "Is it the next step in the list?"], ["check", "Yes: one more step is done"], ["repeat", "No: the app gives a hint"]],
+    checklist: [["hand", "You tap a task"], ["check", "It changes to done or not done"], ["file", "The app saves it, so it is still there next time"]],
+    tally: [["hand", "You tap a button"], ["plus", "That count goes up by one"], ["check", "The other counts stay the same"]],
+    converter: [["pencil", "You type a number"], ["x", "The app multiplies it by your factor"], ["check", "The answer appears"]],
+    decision: [["pencil", "You type a number"], ["help", "The app compares it with your limit"], ["check", "It shows the right message"]],
+    budget: [["plus", "You add a cost"], ["coin", "The app adds up every cost"], ["check", "Budget minus costs shows what is left"]]
+  }[project.kind];
+  const blocksHtml = '<ol class="eb-blocks">'.concat(blocks.map(([ic, text]) => '<li><span class="eb-block-ic">'.concat(icon(ic, 18), "</span>").concat(esc(text), "</li>")).join(""), "</ol>");
   const isBudget = project.kind === "budget";
   const isConverter = project.kind === "converter";
   const isDecision = project.kind === "decision";
@@ -52,7 +62,11 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
     ["prompt", "Write your own prompt for Nuru", "Describe what the app should do and how you will test it"]
   ];
   const field = (id, label, placeholder, value) => '<label class="label" for="'.concat(id, '">').concat(label, '</label>\n    <textarea class="field" id="').concat(id, '" rows="2" maxlength="360" placeholder="').concat(placeholder, '">').concat(esc(value || ""), "</textarea>");
-  body.innerHTML = '\n    <section class="card builder-section">\n      <h2>Plan your app</h2><p>'.concat(esc(project.goal), "</p>\n      <details ").concat(early ? "" : "open", ">\n      <summary>").concat(early ? "Write a plan with an adult" : "Your plan and prompt", "</summary>\n      <p>Use made-up examples. Leave out names, addresses and contact details.</p>\n      ").concat(plan.filter(([key]) => key !== "prompt" || canUseNuru).map(([key, label, placeholder]) => field("planner-" + key, label, placeholder, data.plan[key])).join(""), '\n      <div class="builder-actions">\n        <button class="btn ghost" id="planner-save">Save plan</button>\n        ').concat(canUseNuru ? '<button class="btn" id="planner-nuru">Ask Nuru to review my prompt</button>' : "", '\n      </div>\n      <p class="builder-status" id="planner-status" role="status"></p>\n      </details>\n    </section>\n    <section class="card builder-section">\n      <h2>Build and try it</h2>\n      <form id="planner-settings">\n        <label class="label" for="planner-items">').concat(practical.heading, "</label>\n        ").concat(numericSetting ? '<input class="field" type="number" id="planner-items" min="'.concat(isConverter ? 1e-4 : 1, '" max="10000000"\n          step="').concat(isConverter ? "any" : "1", '" required value="').concat(isBudget ? data.budget : data.ruleValue, '">') : '<textarea class="field" id="planner-items" rows="4" maxlength="380" aria-describedby="planner-setup-help" required>'.concat(esc(data.items.join("\n")), '</textarea>\n          <p id="planner-setup-help" class="muted">Use a separate line for each item. You can rename or reorder the example items.</p>'), '\n        <button class="btn ghost" type="submit">Apply to my app</button>\n      </form>\n      <p class="builder-status" id="planner-app-status" role="status"></p>\n      <div id="planner-preview"></div>\n    </section>\n    <section class="card builder-section">\n      <h2>Read the code</h2><p>').concat(esc(project.skill), '</p>\n      <pre class="builder-code" tabindex="0"><code>').concat(esc(practical.code), '</code></pre>\n    </section>\n    <section class="card builder-section">\n      <h2>Test, improve and explain</h2>\n      <ol class="builder-checks">').concat(practical.tests.map((test) => "<li>".concat(esc(test), "</li>")).join(""), "</ol>\n      ").concat(field("planner-evidence", "What did you expect and what happened?", "Write one test result", data.plan.evidence), "\n      ").concat(field("planner-improvement", "What did you fix or improve after testing?", "Describe your change and what happened when you tested again", data.plan.improvement), '\n      <button class="btn" id="planner-finish">Save test notes</button>\n      <p class="builder-status" id="planner-test-status" role="status"></p>\n    </section>');
+  const planSection = tier === "simple" ? "" : '\n    <section class="card builder-section">\n      <h2>Plan your app</h2><p>'.concat(esc(project.goal), "</p>\n      <details ").concat(early ? "" : "open", ">\n      <summary>").concat(early ? "Write a plan with an adult" : "Your plan and prompt", "</summary>\n      <p>Use made-up examples. Leave out names, addresses and contact details.</p>\n      ").concat(plan.filter(([key]) => key !== "prompt" || canUseNuru).map(([key, label, placeholder]) => field("planner-" + key, label, placeholder, data.plan[key])).join(""), '\n      <div class="builder-actions">\n        <button class="btn ghost" id="planner-save">Save plan</button>\n        ').concat(canUseNuru ? '<button class="btn" id="planner-nuru">Ask Nuru to review my prompt</button>' : "", '\n      </div>\n      <p class="builder-status" id="planner-status" role="status"></p>\n      </details>\n    </section>');
+  const editSection = tier === "simple" ? '\n    <section class="card builder-section">\n      <h2>Make it yours</h2>\n      <p class="muted" data-edit-locked>Finish your app once to unlock changes.</p>\n      <div data-edit><p>Change the order with the arrows. Then try your app again.</p>\n      <ol class="builder-order" id="planner-order"></ol></div>\n    </section>' : '\n    <section class="card builder-section">\n      <h2>Make it yours</h2>\n      <p class="muted" data-edit-locked>Finish your app once to unlock changes.</p>\n      <form id="planner-settings" data-edit>\n        <label class="label" for="planner-items">'.concat(practical.heading, "</label>\n        ").concat(numericSetting ? '<input class="field" type="number" id="planner-items" min="'.concat(isConverter ? 1e-4 : 1, '" max="10000000"\n          step="').concat(isConverter ? "any" : "1", '" required value="').concat(isBudget ? data.budget : data.ruleValue, '">') : '<textarea class="field" id="planner-items" rows="4" maxlength="380" aria-describedby="planner-setup-help" required>'.concat(esc(data.items.join("\n")), '</textarea>\n          <p id="planner-setup-help" class="muted">Use a separate line for each item. You can rename, add or reorder items.</p>'), '\n        <button class="btn ghost" type="submit">Apply to my app</button>\n      </form>\n    </section>');
+  const codeSection = tier === "full" ? '\n    <section class="card builder-section">\n      <h2>Read the code</h2><p>'.concat(esc(project.skill), '</p>\n      <pre class="builder-code" tabindex="0"><code>').concat(esc(practical.code), "</code></pre>\n    </section>") : '\n    <section class="card builder-section">\n      <h2>How your app works</h2><p>'.concat(esc(project.skill), "</p>").concat(blocksHtml, "\n    </section>");
+  const testSection = tier === "full" ? '\n    <section class="card builder-section">\n      <h2>Test, improve and explain</h2>\n      <ol class="builder-checks">'.concat(practical.tests.map((test) => "<li>".concat(esc(test), "</li>")).join(""), "</ol>\n      ").concat(field("planner-evidence", "What did you expect and what happened?", "Write one test result", data.plan.evidence), "\n      ").concat(field("planner-improvement", "What did you fix or improve after testing?", "Describe your change and what happened when you tested again", data.plan.improvement), '\n      <button class="btn" id="planner-finish">Save test notes</button>\n      <p class="builder-status" id="planner-test-status" role="status"></p>\n    </section>') : '\n    <section class="card builder-section">\n      <h2>Test your app</h2><p>Tap each test after you try it.</p>\n      <div class="builder-tests">'.concat(practical.tests.map((test, i) => '<button class="chip builder-test'.concat((data.plan.tests || []).includes(i) ? " on" : "", '" data-test="').concat(i, '" aria-pressed="').concat((data.plan.tests || []).includes(i), '">').concat(icon("check", 16), " ").concat(esc(test), "</button>")).join(""), '</div>\n      <p class="label" style="margin-top:14px">Did your app work?</p>\n      <div class="builder-verdict">\n        <button class="btn ghost').concat(data.plan.verdict === "worked" ? " on" : "", '" data-verdict="worked">It worked</button>\n        <button class="btn ghost').concat(data.plan.verdict === "problem" ? " on" : "", '" data-verdict="problem">Something was wrong</button>\n      </div>\n      ').concat(tier === "guided" ? field("planner-improvement", "What did you change or fix? (one sentence)", "For example: I moved a step and tested again", data.plan.improvement) : "", '\n      <button class="btn" id="planner-finish">Save my test</button>\n      <p class="builder-status" id="planner-test-status" role="status"></p>\n    </section>');
+  body.innerHTML = planSection + '\n    <section class="card builder-section">\n      <h2>Try your app</h2>'.concat(tier === "simple" ? "<p>".concat(esc(project.goal), "</p>") : "", '\n      <div id="planner-preview"></div>\n      <p class="builder-status" id="planner-app-status" role="status"></p>\n    </section>') + editSection + codeSection + testSection;
   const status = $("#planner-status", body);
   const appStatus = $("#planner-app-status", body);
   const preview = $("#planner-preview", body);
@@ -62,13 +76,36 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       if (input) data.plan[id] = input.value.trim();
     }
   };
-  $("#planner-save", body).onclick = () => {
+  const planSave = $("#planner-save", body);
+  if (planSave) planSave.onclick = () => {
     readPlan();
     persist(data);
     status.textContent = "Plan saved on this device.";
   };
+  $$("[data-test]", body).forEach((button) => button.onclick = () => {
+    const i = Number(button.dataset.test);
+    const tests = new Set(data.plan.tests || []);
+    if (tests.has(i)) tests.delete(i);
+    else tests.add(i);
+    data.plan.tests = [...tests];
+    button.classList.toggle("on", tests.has(i));
+    button.setAttribute("aria-pressed", tests.has(i));
+  });
+  $$("[data-verdict]", body).forEach((button) => button.onclick = () => {
+    data.plan.verdict = button.dataset.verdict;
+    $$("[data-verdict]", body).forEach((b) => b.classList.toggle("on", b === button));
+  });
   $("#planner-finish", body).onclick = () => {
     readPlan();
+    if (tier !== "full") {
+      if (!(data.plan.tests || []).length || !data.plan.verdict) {
+        $("#planner-test-status", body).textContent = "Tap at least one test you tried and say if your app worked.";
+        return;
+      }
+      persist(data);
+      $("#planner-test-status", body).textContent = data.plan.verdict === "worked" ? "Saved. Well done, your app works." : "Saved. Change one thing and test it again.";
+      return;
+    }
     if (!data.plan.evidence || !data.plan.improvement) {
       $("#planner-test-status", body).textContent = "Write your test result and explain one improvement before saving.";
       return;
@@ -103,7 +140,8 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
     }
   };
   let step = 0;
-  $("#planner-settings", body).onsubmit = (event) => {
+  const settingsForm = $("#planner-settings", body);
+  if (settingsForm) settingsForm.onsubmit = (event) => {
     event.preventDefault();
     const value = $("#planner-items", body).value;
     if (numericSetting) {
@@ -154,7 +192,15 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
   }
   function render() {
     if (project.kind === "sequence") {
-      const order = data.items.map((_, i) => (i + 1) % data.items.length);
+      if (!render.order || render.order.length !== data.items.length) {
+        render.order = data.items.map((_, i) => i);
+        for (let i = render.order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [render.order[i], render.order[j]] = [render.order[j], render.order[i]];
+        }
+        if (render.order.length > 1 && render.order.every((v, i) => v === i)) render.order.push(render.order.shift());
+      }
+      const order = render.order;
       preview.innerHTML = "<p>".concat(step, " of ").concat(data.items.length, ' steps complete</p><div class="builder-options">').concat(order.map((i) => '<button class="btn ghost block" data-step="'.concat(i, '" ').concat(i < step ? "disabled" : "", ">").concat(esc(data.items[i]), "</button>")).join(""), '</div>\n        <button class="btn ghost" id="planner-restart">Start again</button>');
       $$("[data-step]", preview).forEach((button) => {
         button.onclick = () => {
@@ -165,10 +211,16 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
           step++;
           render();
           appStatus.textContent = step === data.items.length ? "All steps are in the right order." : "Correct. Choose the next step.";
+          if (step === data.items.length && !data.played) {
+            data.played = true;
+            persist(data);
+            lockEdit();
+          }
         };
       });
       $("#planner-restart", preview).onclick = () => {
         step = 0;
+        render.order = null;
         render();
         $("#planner-restart", preview).focus();
         appStatus.textContent = "Ready to try the order again.";
@@ -236,5 +288,35 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       });
     }
   }
+  function drawOrder() {
+    const list = $("#planner-order", body);
+    if (!list) return;
+    list.innerHTML = data.items.map((item, i) => '<li><span class="grow">'.concat(esc(item), '</span>\n      <button class="icon-btn" data-move="').concat(i, '" data-dir="-1" aria-label="Move up" ').concat(i === 0 ? "disabled" : "", ">").concat(icon("chevL", 18), '</button>\n      <button class="icon-btn" data-move="').concat(i, '" data-dir="1" aria-label="Move down" ').concat(i === data.items.length - 1 ? "disabled" : "", ">").concat(icon("chevR", 18), "</button></li>")).join("");
+    $$("[data-move]", list).forEach((button) => button.onclick = () => {
+      const i = Number(button.dataset.move), j = i + Number(button.dataset.dir);
+      const items = data.items.slice();
+      [items[i], items[j]] = [items[j], items[i]];
+      data.items = items;
+      step = 0;
+      render.order = null;
+      persist(data);
+      drawOrder();
+      render();
+      appStatus.textContent = "Order changed. Try your app again.";
+      const again = $('[data-move="'.concat(j, '"][data-dir="').concat(button.dataset.dir, '"]'), list) || $('[data-move="'.concat(j, '"]'), list);
+      if (again) again.focus();
+    });
+  }
+  function lockEdit() {
+    const locked = project.kind === "sequence" && !data.played;
+    $$("[data-edit]", body).forEach((e) => {
+      e.hidden = locked;
+    });
+    $$("[data-edit-locked]", body).forEach((e) => {
+      e.hidden = !locked;
+    });
+  }
+  lockEdit();
+  drawOrder();
   render();
 }

@@ -455,7 +455,7 @@ HK.screens.parentHome = (el, p) => {
       ${setCard('#7B61FF', 'moon', 'Muda wa kulala', "After this time the app tells the child to go to sleep (until 5:30 am).", 'bed', opt(['off', '19:30', '20:00', '20:30', '21:00', '21:30'], s.bedtime, v => v === 'off' ? 'Zima' : v))}
       <div class="set-group">Safety and AI</div>
       <div class="card set-list">
-        ${row('aiset', '#0D2461', 'robot', 'HUGOKID AI', ' ')}
+        ${row('aiset', '#0D2461', 'robot', 'Nuru AI: Gemini, ChatGPT or Claude', ' ')}
         ${row('lmset', '#0FB394', 'lock', 'Learning Mode', LM.state().on ? 'Imewashwa' : "Hide other apps and control their time")}
       </div>
       <div class="set-group">Account</div>
@@ -481,6 +481,11 @@ HK.screens.parentHome = (el, p) => {
     $('#terms', body).onclick = () => HK.go('terms', { mode: 'view' });
     const ac = AI.cfg();
     $('#aiset-sub', body).textContent = ac.enabled?'Enabled on this device':'Disabled on this device';
+    if (Net.online() && Net.role() === 'parent') Net.get('/api/parent/ai').then(st => {
+      const sub = $('#aiset-sub', body); if (!sub) return;
+      const names = { gemini: 'Gemini', openai: 'ChatGPT', claude: 'Claude' };
+      sub.textContent = st.has_key ? 'Connected: ' + names[st.provider] + (ac.enabled ? '' : ' · off on this device') : st.server_ai ? 'Using HUGO KID AI · tap to add your own key' : 'Not connected · add Gemini, ChatGPT or Claude';
+    }).catch(() => {});
     $('#aiset', body).onclick = () => HK.go('aiSettings');
     $('#lmset', body).onclick = () => HK.go('learningMode');
   }

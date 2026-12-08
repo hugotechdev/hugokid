@@ -36,6 +36,17 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
     ruleValue: project.kind === 'converter' ? project.factor : project.limit,
   }, saved);
   const early = project.level === 'early';
+  /* Std 1–2 choose and arrange; Std 3–4 also write a little; Std 5–7 read real code and write test notes. */
+  const tier = project.level === 'first' ? 'simple' : project.level === 'middle' ? 'guided' : 'full';
+  const blocks = {
+    sequence: [['hand', 'You tap a step'], ['help', 'Is it the next step in the list?'], ['check', 'Yes: one more step is done'], ['repeat', 'No: the app gives a hint']],
+    checklist: [['hand', 'You tap a task'], ['check', 'It changes to done or not done'], ['file', 'The app saves it, so it is still there next time']],
+    tally: [['hand', 'You tap a button'], ['plus', 'That count goes up by one'], ['check', 'The other counts stay the same']],
+    converter: [['pencil', 'You type a number'], ['x', 'The app multiplies it by your factor'], ['check', 'The answer appears']],
+    decision: [['pencil', 'You type a number'], ['help', 'The app compares it with your limit'], ['check', 'It shows the right message']],
+    budget: [['plus', 'You add a cost'], ['coin', 'The app adds up every cost'], ['check', 'Budget minus costs shows what is left']],
+  }[project.kind];
+  const blocksHtml = `<ol class="eb-blocks">${blocks.map(([ic, text]) => `<li><span class="eb-block-ic">${icon(ic, 18)}</span>${esc(text)}</li>`).join('')}</ol>`;
   const isBudget = project.kind === 'budget';
   const isConverter = project.kind === 'converter';
   const isDecision = project.kind === 'decision';
@@ -48,7 +59,7 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
   ];
   const field = (id, label, placeholder, value) => `<label class="label" for="${id}">${label}</label>
     <textarea class="field" id="${id}" rows="2" maxlength="360" placeholder="${placeholder}">${esc(value || '')}</textarea>`;
-  body.innerHTML = `
+  const planSection = tier === 'simple' ? '' : `
     <section class="card builder-section">
       <h2>Plan your app</h2><p>${esc(project.goal)}</p>
       <details ${early ? '' : 'open'}>
@@ -61,24 +72,35 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       </div>
       <p class="builder-status" id="planner-status" role="status"></p>
       </details>
-    </section>
+    </section>`;
+  const editSection = tier === 'simple' ? `
     <section class="card builder-section">
-      <h2>Build and try it</h2>
-      <form id="planner-settings">
+      <h2>Make it yours</h2>
+      <p class="muted" data-edit-locked>Finish your app once to unlock changes.</p>
+      <div data-edit><p>Change the order with the arrows. Then try your app again.</p>
+      <ol class="builder-order" id="planner-order"></ol></div>
+    </section>` : `
+    <section class="card builder-section">
+      <h2>Make it yours</h2>
+      <p class="muted" data-edit-locked>Finish your app once to unlock changes.</p>
+      <form id="planner-settings" data-edit>
         <label class="label" for="planner-items">${practical.heading}</label>
         ${numericSetting ? `<input class="field" type="number" id="planner-items" min="${isConverter ? 0.0001 : 1}" max="10000000"
           step="${isConverter ? 'any' : '1'}" required value="${isBudget ? data.budget : data.ruleValue}">` :
           `<textarea class="field" id="planner-items" rows="4" maxlength="380" aria-describedby="planner-setup-help" required>${esc(data.items.join('\n'))}</textarea>
-          <p id="planner-setup-help" class="muted">Use a separate line for each item. You can rename or reorder the example items.</p>`}
+          <p id="planner-setup-help" class="muted">Use a separate line for each item. You can rename, add or reorder items.</p>`}
         <button class="btn ghost" type="submit">Apply to my app</button>
       </form>
-      <p class="builder-status" id="planner-app-status" role="status"></p>
-      <div id="planner-preview"></div>
-    </section>
+    </section>`;
+  const codeSection = tier === 'full' ? `
     <section class="card builder-section">
       <h2>Read the code</h2><p>${esc(project.skill)}</p>
       <pre class="builder-code" tabindex="0"><code>${esc(practical.code)}</code></pre>
-    </section>
+    </section>` : `
+    <section class="card builder-section">
+      <h2>How your app works</h2><p>${esc(project.skill)}</p>${blocksHtml}
+    </section>`;
+  const testSection = tier === 'full' ? `
     <section class="card builder-section">
       <h2>Test, improve and explain</h2>
       <ol class="builder-checks">${practical.tests.map(test => `<li>${esc(test)}</li>`).join('')}</ol>
@@ -86,7 +108,26 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       ${field('planner-improvement', 'What did you fix or improve after testing?', 'Describe your change and what happened when you tested again', data.plan.improvement)}
       <button class="btn" id="planner-finish">Save test notes</button>
       <p class="builder-status" id="planner-test-status" role="status"></p>
+    </section>` : `
+    <section class="card builder-section">
+      <h2>Test your app</h2><p>Tap each test after you try it.</p>
+      <div class="builder-tests">${practical.tests.map((test, i) => `<button class="chip builder-test${(data.plan.tests || []).includes(i) ? ' on' : ''}" data-test="${i}" aria-pressed="${(data.plan.tests || []).includes(i)}">${icon('check', 16)} ${esc(test)}</button>`).join('')}</div>
+      <p class="label" style="margin-top:14px">Did your app work?</p>
+      <div class="builder-verdict">
+        <button class="btn ghost${data.plan.verdict === 'worked' ? ' on' : ''}" data-verdict="worked">It worked</button>
+        <button class="btn ghost${data.plan.verdict === 'problem' ? ' on' : ''}" data-verdict="problem">Something was wrong</button>
+      </div>
+      ${tier === 'guided' ? field('planner-improvement', 'What did you change or fix? (one sentence)', 'For example: I moved a step and tested again', data.plan.improvement) : ''}
+      <button class="btn" id="planner-finish">Save my test</button>
+      <p class="builder-status" id="planner-test-status" role="status"></p>
     </section>`;
+  /* Try the app first, then change it, then see how it works, then test. */
+  body.innerHTML = planSection + `
+    <section class="card builder-section">
+      <h2>Try your app</h2>${tier === 'simple' ? `<p>${esc(project.goal)}</p>` : ''}
+      <div id="planner-preview"></div>
+      <p class="builder-status" id="planner-app-status" role="status"></p>
+    </section>` + editSection + codeSection + testSection;
   const status = $('#planner-status', body);
   const appStatus = $('#planner-app-status', body);
   const preview = $('#planner-preview', body);
@@ -96,13 +137,35 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       if (input) data.plan[id] = input.value.trim();
     }
   };
-  $('#planner-save', body).onclick = () => {
+  const planSave = $('#planner-save', body);
+  if (planSave) planSave.onclick = () => {
     readPlan();
     persist(data);
     status.textContent = 'Plan saved on this device.';
   };
+  $$('[data-test]', body).forEach(button => button.onclick = () => {
+    const i = Number(button.dataset.test);
+    const tests = new Set(data.plan.tests || []);
+    if (tests.has(i)) tests.delete(i); else tests.add(i);
+    data.plan.tests = [...tests];
+    button.classList.toggle('on', tests.has(i));
+    button.setAttribute('aria-pressed', tests.has(i));
+  });
+  $$('[data-verdict]', body).forEach(button => button.onclick = () => {
+    data.plan.verdict = button.dataset.verdict;
+    $$('[data-verdict]', body).forEach(b => b.classList.toggle('on', b === button));
+  });
   $('#planner-finish', body).onclick = () => {
     readPlan();
+    if (tier !== 'full') {
+      if (!(data.plan.tests || []).length || !data.plan.verdict) {
+        $('#planner-test-status', body).textContent = 'Tap at least one test you tried and say if your app worked.';
+        return;
+      }
+      persist(data);
+      $('#planner-test-status', body).textContent = data.plan.verdict === 'worked' ? 'Saved. Well done, your app works.' : 'Saved. Change one thing and test it again.';
+      return;
+    }
     if (!data.plan.evidence || !data.plan.improvement) {
       $('#planner-test-status', body).textContent = 'Write your test result and explain one improvement before saving.';
       return;
@@ -138,7 +201,8 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
   };
 
   let step = 0;
-  $('#planner-settings', body).onsubmit = event => {
+  const settingsForm = $('#planner-settings', body);
+  if (settingsForm) settingsForm.onsubmit = event => {
     event.preventDefault();
     const value = $('#planner-items', body).value;
     if (numericSetting) {
@@ -195,7 +259,12 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
 
   function render() {
     if (project.kind === 'sequence') {
-      const order = data.items.map((_, i) => (i + 1) % data.items.length);
+      if (!render.order || render.order.length !== data.items.length) {
+        render.order = data.items.map((_, i) => i);
+        for (let i = render.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [render.order[i], render.order[j]] = [render.order[j], render.order[i]]; }
+        if (render.order.length > 1 && render.order.every((v, i) => v === i)) render.order.push(render.order.shift());
+      }
+      const order = render.order;
       preview.innerHTML = `<p>${step} of ${data.items.length} steps complete</p><div class="builder-options">${order.map(i =>
         `<button class="btn ghost block" data-step="${i}" ${i < step ? 'disabled' : ''}>${esc(data.items[i])}</button>`).join('')}</div>
         <button class="btn ghost" id="planner-restart">Start again</button>`;
@@ -208,10 +277,12 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
           step++;
           render();
           appStatus.textContent = step === data.items.length ? 'All steps are in the right order.' : 'Correct. Choose the next step.';
+          if (step === data.items.length && !data.played) { data.played = true; persist(data); lockEdit(); }
         };
       });
       $('#planner-restart', preview).onclick = () => {
         step = 0;
+        render.order = null;
         render();
         $('#planner-restart', preview).focus();
         appStatus.textContent = 'Ready to try the order again.';
@@ -296,5 +367,34 @@ function appBuilderPractical(body, project, saved, persist, canUseNuru) {
       });
     }
   }
+  function drawOrder() {
+    const list = $('#planner-order', body);
+    if (!list) return;
+    list.innerHTML = data.items.map((item, i) => `<li><span class="grow">${esc(item)}</span>
+      <button class="icon-btn" data-move="${i}" data-dir="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>${icon('chevL', 18)}</button>
+      <button class="icon-btn" data-move="${i}" data-dir="1" aria-label="Move down" ${i === data.items.length - 1 ? 'disabled' : ''}>${icon('chevR', 18)}</button></li>`).join('');
+    $$('[data-move]', list).forEach(button => button.onclick = () => {
+      const i = Number(button.dataset.move), j = i + Number(button.dataset.dir);
+      const items = data.items.slice();
+      [items[i], items[j]] = [items[j], items[i]];
+      data.items = items;
+      step = 0;
+      render.order = null;
+      persist(data);
+      drawOrder();
+      render();
+      appStatus.textContent = 'Order changed. Try your app again.';
+      const again = $(`[data-move="${j}"][data-dir="${button.dataset.dir}"]`, list) || $(`[data-move="${j}"]`, list);
+      if (again) again.focus();
+    });
+  }
+  /* The order is the answer, so it stays hidden until the pupil has solved the app once. */
+  function lockEdit() {
+    const locked = project.kind === 'sequence' && !data.played;
+    $$('[data-edit]', body).forEach(e => { e.hidden = locked; });
+    $$('[data-edit-locked]', body).forEach(e => { e.hidden = !locked; });
+  }
+  lockEdit();
+  drawOrder();
   render();
 }

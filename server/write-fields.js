@@ -28,7 +28,7 @@ const writes = {
   'PUT /api/admin/plans':'school_student_term parent_month pay_info',
   'POST /api/admin/invoices':'amount school_id parent_id plan period',
   'POST /api/admin/invoices/:id/status':'status',
-  'PUT /api/admin/ai':'provider model key', 'PUT /api/admin/tts':'region enabled key',
+  'PUT /api/admin/ai':'provider model key', 'PUT /api/parent/ai':'provider key model', 'PUT /api/admin/tts':'region enabled key',
   'POST /api/admin/schools/:id/status':'status', 'POST /api/admin/parents/:id/status':'status',
   'POST /api/admin/users/:id/reset':'', 'POST /api/admin/customers/action':'ids kind action message',
   'POST /api/customer/notices/read':'through',

@@ -4,8 +4,24 @@ const { q } = require('./db');
 const secrets=require('./ai-secrets');
 
 const DEF = { gemini: 'gemini-2.0-flash', claude: 'claude-sonnet-4-5', openai: 'gpt-4o-mini' };
+const PROVIDERS = Object.keys(DEF);
 
-function cfg() {
+/* A parent can connect their own Gemini, ChatGPT or Claude key. Requests made by the parent or by their
+   children run inside withOwner(parentId), and then use that key before the HUGO KID key (if any). */
+const { AsyncLocalStorage } = require('node:async_hooks');
+const owner = new AsyncLocalStorage();
+const withOwner = (id, fn) => (id ? owner.run(Number(id), fn) : fn());
+const parentKeyName = id => 'ai:parent:' + Number(id);
+function parentSettings(id) {
+  const s = q.get('SELECT value FROM settings WHERE key = ?', parentKeyName(id));
+  try { return s ? JSON.parse(s.value) || null : null; } catch { return null; }
+}
+function parentCfg(id) {
+  const p = parentSettings(id);
+  const key = p && secrets.open(p.sealedKey, undefined, 'parent-ai');
+  return key ? { provider: PROVIDERS.includes(p.provider) ? p.provider : 'gemini', key, model: p.model || '', own: true } : null;
+}
+function adminCfg() {
   const s = q.get(`SELECT value FROM settings WHERE key = 'ai'`);
   const db = s ? JSON.parse(s.value || '{}') || {} : {};
   return {
@@ -13,6 +29,10 @@ function cfg() {
     key: process.env.AI_KEY || secrets.open(db.sealedKey) || '',
     model: db.model || process.env.AI_MODEL || '',
   };
+}
+function cfg() {
+  const id = owner.getStore();
+  return (id && parentCfg(id)) || adminCfg();
 }
 const ready = () => !!cfg().key;
 
@@ -22,8 +42,10 @@ function reserve(scope,limit=24) {
   for(const [id,item] of usage) if(item.expires<=now) usage.delete(id);
   const global=usage.get('global')||{count:0,expires:now+3600000};
   const account=usage.get(scope)||{count:0,expires:now+3600000};
-  if(usage.size>=10000 || account.count>=limit || global.count>=300) return false;
-  account.count++; global.count++;
+  /* A parent's own key has its own costs, so it is not held back by the shared hourly limit. */
+  const own = !!(owner.getStore() && cfg().own);
+  if(usage.size>=10000 || account.count>=(own?limit*3:limit) || (!own && global.count>=300)) return false;
+  account.count++; if(!own) global.count++;
   usage.set(scope,account); usage.set('global',global);
   return true;
 }
@@ -34,11 +56,16 @@ const CHILD_CONTENT = 'Content rules for HUGO KID, a learning app for children i
   + 'If a request asks for any of this, do not produce it; give a short, kind suggestion for a learning topic instead.';
 async function ask({ system, text, images = [], max = 900 }) {
   system = CHILD_CONTENT + (system ? '\n' + system : '');
-  try { return await providerRequest({system,text,images,max}); }
-  catch { throw new (require('./router').HttpError)(502,'The AI provider could not complete the request.'); }
-}
-async function providerRequest({ system, text, images, max }) {
   const c = cfg();
+  try { return await providerRequest({system,text,images,max}, c); }
+  catch {
+    /* If a family's own key fails (no credit, expired), fall back to the HUGO KID key when there is one. */
+    const backup = c.own ? adminCfg() : null;
+    if (backup && backup.key) { try { return await providerRequest({system,text,images,max}, backup); } catch {} }
+    throw new (require('./router').HttpError)(502, c.own ? 'Your AI key did not work. Check it in Settings, Nuru AI.' : 'The AI provider could not complete the request.');
+  }
+}
+async function providerRequest({ system, text, images, max }, c = cfg()) {
   if (!c.key) throw new Error('AI is not set up on the server.');
   const model = c.model || DEF[c.provider];
   const imgs = images.map(d => { const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(d) || []; return { mime: m[1] || 'image/jpeg', data: m[2] || '' }; }).filter(i => i.data);
@@ -112,4 +139,11 @@ async function childReport({ name, stats }) {
   });
 }
 
-module.exports = { reserve, ready, ask, askJSON, generate, suggest, childReport, cfg, CHILD_CONTENT };
+/* Checks a key with a tiny request before it is saved, so a parent knows at once whether it works. */
+async function testKey(provider, key, model) {
+  const c = { provider, key, model: model || DEF[provider] };
+  const reply = await providerRequest({ system: 'Reply with the single word OK.', text: 'OK?', images: [], max: 16 }, c);
+  return typeof reply === 'string';
+}
+
+module.exports = { reserve, ready, ask, askJSON, generate, suggest, childReport, cfg, CHILD_CONTENT, withOwner, parentSettings, parentKeyName, testKey, PROVIDERS, DEF, adminReady: () => !!adminCfg().key };

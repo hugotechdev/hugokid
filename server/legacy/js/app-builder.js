@@ -41,6 +41,14 @@
     saveProgress(child, { projects: collection });
   };
   const codeBlock = (code) => '<pre class="builder-code" tabindex="0"><code>'.concat(esc(code), "</code></pre>");
+  const tierOf = (activity) => !activity ? "full" : activity.level === "first" ? "simple" : activity.level === "middle" ? "guided" : "full";
+  const BLOCKS = {
+    flashcards: [["hand", "You tap a card"], ["repeat", "The app remembers which side is showing"], ["eye", "It shows the other side"]],
+    matching: [["hand", "You tap two cards"], ["help", "The app checks if they are a pair"], ["check", "A right pair stays matched"]],
+    quiz: [["hand", "You tap an answer"], ["help", "The app checks if it is right"], ["star", "A right answer adds points"], ["repeat", "Restart sets the score to zero"]],
+    adventure: [["hand", "You choose a path"], ["flag", "Your choice opens the next part"], ["star", "Your second choice picks the ending"]]
+  };
+  const blocksFor = (kind) => '<ol class="eb-blocks">'.concat((BLOCKS[kind] || []).map(([ic, text]) => '<li><span class="eb-block-ic">'.concat(icon(ic, 18), "</span>").concat(esc(text), "</li>")).join(""), "</ol>");
   function frame(el, title) {
     el.innerHTML = '<div class="topbar"><button class="icon-btn" id="builder-back" aria-label="Back">'.concat(icon("back"), "</button><h1>").concat(esc(title), '</h1></div>\n      <div class="scroll builder-body notr"></div>');
     $("#builder-back", el).onclick = () => HK.back();
@@ -152,6 +160,13 @@
     if (!child) return;
     const project = Object.prototype.hasOwnProperty.call(levelProjects, params.id) ? levelProjects[params.id] : null;
     if (!project) return HK.back();
+    if (project.level === "early") {
+      const started2 = Date.now();
+      appBuilderEarly(frame(el, project.title), project, savedProject(getProgress(child), project.id), (data) => {
+        if (Store.activeId() === child.id) saveProject(child, project.id, data);
+      });
+      return () => HK.addLearnTime(child, Math.round((Date.now() - started2) / 1e3));
+    }
     if (project.sample) return showWorkshop(el, child, project.kind, project);
     const started = Date.now();
     const body = frame(el, project.title);
@@ -170,12 +185,14 @@
   };
   function showWorkshop(el, child, kind, activity) {
     const spec = activity ? Object.assign({}, projects[kind], { samples: { [activity.title]: activity.sample } }) : projects[kind];
+    const tier = tierOf(activity);
     const projectId = activity ? activity.id : kind;
     const canUseNuru = studioAllowed(child);
     const started = Date.now();
     const body = frame(el, activity ? activity.title : spec.name);
     let current = savedProject(getProgress(child), projectId);
     body.innerHTML = '\n      <section class="card builder-section">\n        <h2>Your brief</h2>\n        <p>'.concat(activity ? esc(activity.goal + " " + activity.skill) : "Choose a topic and read the instruction before sending it to Nuru.", '</p>\n        <label class="label" for="builder-topic">Topic</label>\n        <select class="field" id="builder-topic">').concat(Object.keys(spec.samples).map((topic) => "<option>".concat(topic, "</option>")).join(""), "</select>\n        ").concat(kind === "quiz" ? '<label class="label" for="builder-points">Points for each correct answer</label>\n        <select class="field" id="builder-points"><option value="1">1 point</option><option value="2">2 points</option></select>' : "", "\n        ").concat(canUseNuru ? '<label class="label" for="builder-revision">Build or revise</label>\n        <select class="field" id="builder-revision"><option value="new">Build a new project</option><option value="easier">Simplify this project</option></select>\n        <p class="builder-prompt" id="builder-prompt"></p>' : "", '\n        <div class="builder-actions">\n          ').concat(canUseNuru ? '<button class="btn" id="builder-generate">Build with Nuru</button>' : "", '\n          <button class="btn ghost" id="builder-sample">Try an offline sample</button>\n        </div>\n        <p class="builder-status" role="status" id="builder-build-status"></p>\n      </section>\n      <div id="builder-result"></div>');
+    const briefSection = $("section", body);
     const topicControl = $("#builder-topic", body);
     const pointsControl = $("#builder-points", body);
     const revisionControl = $("#builder-revision", body);
@@ -202,8 +219,9 @@
     };
     const renderProject = (project) => {
       current = project;
-      if (kind === "quiz") showPreview(target, child, project, projectId);
-      else showProject(target, child, projectId, spec, project);
+      if (kind === "quiz") showPreview(target, child, project, projectId, tier);
+      else showProject(target, child, projectId, spec, project, tier, kind);
+      if (tier !== "full" && target.firstElementChild) target.firstElementChild.after(briefSection);
       showBrief();
     };
     const inputs = [topicControl, pointsControl, revisionControl].filter(Boolean);
@@ -212,6 +230,15 @@
     });
     if (current) renderProject(current);
     else showBrief();
+    if (tier !== "full") {
+      body.insertBefore(target, body.firstChild);
+      const h = $("h2", briefSection);
+      if (h) h.textContent = "Make it yours";
+    }
+    if (!current && tier !== "full") {
+      const { topic, points } = selection();
+      renderProject(Object.assign({ topic, points, source: "Ready to try" }, kind === "quiz" ? { quiz: spec.samples[topic] } : { content: spec.samples[topic] }));
+    }
     sample.onclick = () => {
       const { topic, points } = selection();
       const content = spec.samples[topic];
@@ -256,9 +283,9 @@
     };
     return () => HK.addLearnTime(child, Math.round((Date.now() - started) / 1e3));
   }
-  function showProject(target, child, kind, spec, project) {
+  function showProject(target, child, kind, spec, project, tier = "full", type = "") {
     const passed = /* @__PURE__ */ new Set();
-    target.innerHTML = '\n      <section class="card builder-section">\n        <h2>'.concat(esc(project.topic), " · ").concat(spec.name, '</h2><p class="muted">').concat(esc(project.source), '</p>\n        <div id="builder-play"></div>\n      </section>\n      <section class="card builder-section">\n        <h2>Read the code</h2><p>').concat(spec.codeTip, "</p>").concat(codeBlock(spec.code), '\n      </section>\n      <section class="card builder-section">\n        <h2>Test your project</h2>\n        <ul class="builder-checks">').concat(Object.entries(spec.checks).map(([id, label]) => '<li data-check="'.concat(id, '">').concat(label, "</li>")).join(""), '</ul>\n        <label class="builder-review"><input type="checkbox" id="builder-reviewed"> I checked the project’s content.</label>\n        <button class="btn block" id="builder-save" disabled>Save project</button>\n        <p class="builder-status" id="builder-save-status" role="status"></p>\n      </section>');
+    target.innerHTML = '\n      <section class="card builder-section">\n        <h2>'.concat(esc(project.topic), " · ").concat(spec.name, '</h2><p class="muted">').concat(esc(project.source), '</p>\n        <div id="builder-play"></div>\n      </section>\n      <section class="card builder-section">\n        ').concat(tier === "full" ? "<h2>Read the code</h2><p>".concat(spec.codeTip, "</p>").concat(codeBlock(spec.code)) : "<h2>How your app works</h2>".concat(blocksFor(type)), '\n      </section>\n      <section class="card builder-section">\n        <h2>Test your project</h2>\n        <ul class="builder-checks">').concat(Object.entries(spec.checks).map(([id, label]) => '<li data-check="'.concat(id, '">').concat(label, "</li>")).join(""), '</ul>\n        <label class="builder-review"><input type="checkbox" id="builder-reviewed"> I checked the project’s content.</label>\n        <button class="btn block" id="builder-save" disabled>Save project</button>\n        <p class="builder-status" id="builder-save-status" role="status"></p>\n      </section>');
     const save = $("#builder-save", target);
     const reviewed = $("#builder-reviewed", target);
     const required = Object.keys(spec.checks).length;
@@ -278,14 +305,14 @@
       $("#builder-save-status", target).textContent = "Saved on this device. Open this project to play again.";
     };
   }
-  function showPreview(target, child, project, projectId) {
+  function showPreview(target, child, project, projectId, tier = "full") {
     const { topic, points, quiz, source } = project;
     let score = 0;
     let questionIndex = 0;
     let answered = false;
     const checked = /* @__PURE__ */ new Set();
     const code = "let score = 0;\n\nfunction answer(choice, correctChoice) {\n  if (choice === correctChoice) {\n    score = score + ".concat(points, ";\n  }\n}\n\nfunction restart() {\n  score = 0;\n}");
-    target.innerHTML = '\n      <section class="card builder-section">\n        <h2>'.concat(esc(topic), ' quiz</h2><p class="muted">').concat(esc(source), '</p>\n        <p class="builder-status" id="builder-score" role="status">Score: 0</p>\n        <div id="builder-play"></div>\n        <div class="builder-actions">\n          <button class="btn ghost" id="builder-restart">Restart</button>\n          <button class="btn" id="builder-next">Next question</button>\n        </div>\n      </section>\n      <section class="card builder-section">\n        <h2>Read the scoring code</h2>\n        <p>Find the line that changes the score. Predict what happens if you tap a wrong choice.</p>\n        ').concat(codeBlock(code), '\n      </section>\n      <section class="card builder-section">\n        <h2>Test your app</h2>\n        <p>Check the facts and try one correct answer, one wrong answer and Restart. Watch the score each time.</p>\n        <ul class="builder-checks">\n          <li data-check="correct">Correct answer adds ').concat(points, '</li>\n          <li data-check="wrong">Wrong answer leaves the score alone</li>\n          <li data-check="restart">Restart clears the score</li>\n        </ul>\n        <details>\n          <summary>Review the answer key</summary>\n          <ol class="builder-checks">').concat(quiz.map((row) => "<li>".concat(esc(row.question), " <strong>").concat(esc(row.options[row.correct]), "</strong></li>")).join(""), '</ol>\n        </details>\n        <label class="builder-review"><input type="checkbox" id="builder-reviewed"> I reviewed the quiz questions and answers.</label>\n        <button class="btn block" id="builder-save" disabled>Save project</button>\n        <p class="builder-status" id="builder-save-status" role="status"></p>\n      </section>');
+    target.innerHTML = '\n      <section class="card builder-section">\n        <h2>'.concat(esc(topic), ' quiz</h2><p class="muted">').concat(esc(source), '</p>\n        <p class="builder-status" id="builder-score" role="status">Score: 0</p>\n        <div id="builder-play"></div>\n        <div class="builder-actions">\n          <button class="btn ghost" id="builder-restart">Restart</button>\n          <button class="btn" id="builder-next">Next question</button>\n        </div>\n      </section>\n      <section class="card builder-section">\n        ').concat(tier === "full" ? "<h2>Read the scoring code</h2>\n        <p>Find the line that changes the score. Predict what happens if you tap a wrong choice.</p>\n        ".concat(codeBlock(code)) : "<h2>How your app works</h2>".concat(blocksFor("quiz")), '\n      </section>\n      <section class="card builder-section">\n        <h2>Test your app</h2>\n        <p>Check the facts and try one correct answer, one wrong answer and Restart. Watch the score each time.</p>\n        <ul class="builder-checks">\n          <li data-check="correct">Correct answer adds ').concat(points, '</li>\n          <li data-check="wrong">Wrong answer leaves the score alone</li>\n          <li data-check="restart">Restart clears the score</li>\n        </ul>\n        <details>\n          <summary>Review the answer key</summary>\n          <ol class="builder-checks">').concat(quiz.map((row) => "<li>".concat(esc(row.question), " <strong>").concat(esc(row.options[row.correct]), "</strong></li>")).join(""), '</ol>\n        </details>\n        <label class="builder-review"><input type="checkbox" id="builder-reviewed"> I reviewed the quiz questions and answers.</label>\n        <button class="btn block" id="builder-save" disabled>Save project</button>\n        <p class="builder-status" id="builder-save-status" role="status"></p>\n      </section>');
     const play = $("#builder-play", target);
     const scoreText = $("#builder-score", target);
     const next = $("#builder-next", target);

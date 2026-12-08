@@ -146,7 +146,7 @@ route('GET', '/api/children/:id/report', (u, b, req, p) => {
   const cached = q.get('SELECT value FROM settings WHERE key = ?', 'report_' + ch.id);
   return { child: { id: ch.id, name: ch.name, class_name: className(cls), teacher: teacher ? teacher.name : null }, stats: childStats(ch), ai: cached ? J(cached.value) : null };
 });
-route('POST', '/api/children/:id/report/ai', async (u, b, req, p) => {
+route('POST', '/api/children/:id/report/ai', (u, b, req, p) => ai.withOwner(u.role === 'parent' ? u.id : null, async () => {
   role(u,'parent');
   const ch = childFor(u, p.id);
   if (!ai.ready()) fail(400, 'Report AI is not set up on the server.');
@@ -156,7 +156,7 @@ route('POST', '/api/children/:id/report/ai', async (u, b, req, p) => {
   const v = { text, at: now() };
   q.run('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'report_' + ch.id, JSON.stringify(v));
   return v;
-});
+}));
 
 route('GET', '/api/school/analytics', u => {
   role(u, 'school_admin');
@@ -326,6 +326,34 @@ route('PUT', '/api/admin/tts', (u, b) => {
   const stored=plain && secrets.available() ? {sealedKey:secrets.seal(plain,undefined,'tts')} : {key:plain};
   setSetting('tts',{...stored,region,enabled:b.enabled!==false});
   require('./security-events').securityEvent('tts_configuration_changed',{actor:u.id,severity:'alert'});
+  return { ok: true };
+});
+/* Parent's own AI key: Gemini, ChatGPT (OpenAI) or Claude. The key is encrypted and never sent back. */
+route('GET', '/api/parent/ai', u => {
+  role(u, 'parent');
+  const p = ai.parentSettings(u.id);
+  return { provider: p?.provider || '', model: p?.model || '', has_key: !!p?.sealedKey, hint: p?.hint || '', updated: p?.updated || null,
+    server_ai: ai.adminReady(), can_store: require('./ai-secrets').available(), providers: ai.PROVIDERS };
+});
+route('PUT', '/api/parent/ai', async (u, b) => {
+  role(u, 'parent');
+  const secrets = require('./ai-secrets');
+  if (!secrets.available()) fail(409, 'Saving keys is not switched on for this server yet. Ask HUGO TECH to set AI_SETTINGS_SECRET.');
+  if (!ai.PROVIDERS.includes(b.provider)) fail(400, 'Choose Gemini, ChatGPT or Claude.');
+  const key = typeof b.key === 'string' ? b.key.trim() : '';
+  if (key.length < 20 || key.length > 300 || /\s/.test(key)) fail(400, 'Paste the whole API key, without spaces.');
+  const model = typeof b.model === 'string' ? b.model.trim().slice(0, 80) : '';
+  if (model && !/^[\w.:\-\/]+$/.test(model)) fail(400, 'Enter a valid model name, or leave it empty.');
+  if (!ai.reserve('keytest:' + u.id, 6)) fail(429, 'Too many tries. Wait a while and try again.');
+  try { await ai.testKey(b.provider, key, model); }
+  catch (e) { fail(400, 'This key did not work: ' + String(e.message || 'the provider refused it').slice(0, 160)); }
+  setSetting(ai.parentKeyName(u.id), { provider: b.provider, model, sealedKey: secrets.seal(key, undefined, 'parent-ai'), hint: key.slice(-4), updated: now() });
+  require('./security-events').securityEvent('parent_ai_key_saved', { actor: u.id });
+  return { ok: true, provider: b.provider, hint: key.slice(-4) };
+});
+route('DELETE', '/api/parent/ai', u => {
+  role(u, 'parent');
+  q.run('DELETE FROM settings WHERE key = ?', ai.parentKeyName(u.id));
   return { ok: true };
 });
 route('GET', '/api/admin/ai', u => { role(u, 'superadmin'); const c = ai.cfg(); return { provider: c.provider, model: c.model, has_key: !!c.key }; });
