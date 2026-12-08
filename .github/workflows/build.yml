@@ -50,6 +50,14 @@ jobs:
           echo "SHA-256 ya APK (weka kama HUGO_APK_SHA256 kwenye Railway):"
           sha256sum HUGO-KID.apk
 
+      - name: Check the APK before anyone downloads it
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ls -l HUGO-KID.apk
+          "$BT/zipalign" -c -P 16 4 HUGO-KID.apk && echo "zipalign OK"
+          "$BT/apksigner" verify --verbose --print-certs HUGO-KID.apk | grep -v '^WARNING'
+          "$BT/aapt2" dump badging HUGO-KID.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|application-icon-160|launchable)"
+
       - uses: actions/upload-artifact@v6
         with:
           name: HUGO-KID-APK
