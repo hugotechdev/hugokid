@@ -103,7 +103,7 @@ const Net = {
     const type = !blob.type || blob.type === 'application/octet-stream' ? documents[ext] || 'application/octet-stream' : blob.type;
     const r = await fetch(this.base() + '/api/upload?' + qs, { method: 'POST', headers: { authorization: 'Bearer ' + this.token(), 'content-type': type }, body: blob });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Kupakia kumeshindikana');
+    if (!r.ok) throw new Error(j.error || 'Upload failed.');
     return j;
   },
   fileUrl(name) { return this.base() + '/api/files/' + encodeURIComponent(name) + '?token=' + encodeURIComponent(this.token() || ''); },

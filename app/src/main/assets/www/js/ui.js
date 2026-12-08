@@ -51,6 +51,7 @@ const ICONS = {
   shapes: '<path d="M7 3l4.5 7.5h-9z"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><circle cx="17" cy="7" r="4"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M14 9l2 2"/>',
+  fingerprint: '<path d="M6.5 8.5a6.5 6.5 0 0 1 11 2.5c.6 2.8.4 5.6-.3 8"/><path d="M5 12.5c0 2.4-.4 4.4-1.2 6"/><path d="M9 12a3 3 0 0 1 6 0c0 3.3-.5 6.3-1.6 9"/><path d="M12 12c0 3.6-.7 6.6-2.2 9.3"/><path d="M8.6 4.3A8.5 8.5 0 0 1 20.4 9"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   logout: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',

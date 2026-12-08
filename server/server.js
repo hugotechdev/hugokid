@@ -21,6 +21,7 @@ require('./routes-homework');
 require('./routes-family');
 require('./routes-school');
 require('./routes-admin');
+require('./passkey');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');

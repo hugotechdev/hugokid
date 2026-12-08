@@ -143,6 +143,11 @@ HK.screens.superHome = (el) => {
             </div>
             <button class="btn" id="publish-apk" style="margin-top:10px">Publish APK</button>
             <p id="apk-status" role="status" class="muted notr" style="margin-top:8px;word-break:break-all"></p></div>
+          <div class="card"><h3>Passkeys</h3>
+            <p style="font-size:13px">Sign in with the fingerprint, face or screen lock of your phone or computer instead of the authenticator code. Add one on each device you use.</p>
+            <div id="passkey-list" class="notr"></div>
+            <button class="btn ghost" id="passkey-add" style="margin-top:10px">${icon('fingerprint', 18)} Add a passkey on this device</button>
+            <p id="passkey-status" role="status" class="muted" style="margin-top:8px"></p></div>
           <div class="card"><h3>Account</h3><button class="btn block ghost" id="pw">${icon('key', 18)} Change password</button></div></div>`;
       const bulk = (tools, scope, kind) => {
         tools.innerHTML = '<div class="chips"><button class="chip" data-action="active">Activate selected</button><button class="chip" data-action="blocked">Suspend selected</button><button class="chip" data-action="message">Message selected</button></div>';
@@ -243,6 +248,35 @@ HK.screens.superHome = (el) => {
         }
       };
       $('#pw', body).onclick = () => HK.go('changePass');
+      const passkeyStatus = $('#passkey-status', body), passkeyAdd = $('#passkey-add', body);
+      const day = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
+      const loadPasskeys = async () => {
+        try {
+          const list = await Net.get('/api/admin/passkeys');
+          if (!body.isConnected) return;
+          $('#passkey-list', body).innerHTML = list.length ? list.map(k => `<div class="passkey-row">${icon('fingerprint', 20)}<div class="grow"><b>${esc(k.label)}</b><small>Added ${esc(day(k.created))} · last used ${esc(day(k.last_used))}</small></div><button class="btn small ghost" data-passkey-remove="${k.id}">Remove</button></div>`).join('') : '<p class="muted" style="font-size:13px">No passkeys yet.</p>';
+          $$('[data-passkey-remove]', body).forEach(button => button.onclick = async () => {
+            if (!confirm('Remove this passkey? You can still sign in with your password and authenticator code.')) return;
+            try { await Net.del('/api/admin/passkeys/' + button.dataset.passkeyRemove); loadPasskeys(); }
+            catch (e) { passkeyStatus.textContent = e.message; }
+          });
+        } catch {}
+      };
+      if (!Passkey.supported()) {
+        passkeyAdd.disabled = true;
+        passkeyStatus.textContent = 'Open the admin page in Chrome, Edge or Safari (not the Android app) to add a passkey.';
+      }
+      passkeyAdd.onclick = async () => {
+        passkeyAdd.disabled = true; passkeyStatus.textContent = 'Follow the prompt on your device…';
+        try {
+          const label = /Android/i.test(navigator.userAgent) ? 'Android phone' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : /Mac/i.test(navigator.userAgent) ? 'Mac' : /Windows/i.test(navigator.userAgent) ? 'Windows computer' : 'This device';
+          await Passkey.add(label);
+          passkeyStatus.textContent = 'Passkey added. Next time, choose "Sign in with a passkey".';
+          loadPasskeys();
+        } catch (e) { passkeyStatus.textContent = Passkey.message(e); }
+        finally { passkeyAdd.disabled = false; }
+      };
+      loadPasskeys();
       let ur = 'parent', searchId = 0;
       const loadUsers = async () => {
         const requestId = ++searchId;
