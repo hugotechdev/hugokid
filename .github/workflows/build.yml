@@ -34,8 +34,16 @@ jobs:
 
       - name: 2. Build the app (unsigned)
         run: |
-          gradle clean assembleRelease --no-daemon
-          ls -l app/build/outputs/apk/release/
+          gradle clean assembleRelease assembleDebug --no-daemon
+          ls -l app/build/outputs/apk/release/ app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/debug/app-debug.apk HUGO-KID-debug-majaribio.apk
+
+      # Nakala ya debug kwa majaribio tu (haiendi kwenye tovuti): ikikubali simu na release ikigoma, tatizo ni kusaini.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HUGO-KID-DEBUG-majaribio
+          path: HUGO-KID-debug-majaribio.apk
+          if-no-files-found: error
 
       # Siri tatu kwenye Settings -> Secrets and variables -> Actions:
       # HK_SIGN_KEYSTORE (maandishi marefu ya base64), HK_SIGN_PASSWORD, HK_SIGN_ALIAS
@@ -75,6 +83,7 @@ jobs:
         with:
           name: HUGO-KID-APK
           path: HUGO-KID.apk
+          if-no-files-found: error
 
       - name: 5. Publish to kid.hugotech.co.tz
         env:
