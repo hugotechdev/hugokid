@@ -8,7 +8,7 @@ const Assessment = (() => {
     const colorSets=[['Red','Blue','Yellow'],['Green','Orange','Purple'],['Brown','Black','Pink']];
     const shapeSets=[['Circle','Square','Triangle'],['Rectangle','Triangle','Circle'],['Square','Rectangle','Triangle']];
     const letters=[['A','B','M'],['C','T','S'],['D','G','P']];
-    const words=[['Mango','Banana','Orange'],['Dog','Cat','Giraffe'],['Leaf','Fish','Car']];
+    const words=[['Mango','Banana','Orange'],['Dog','Cat','Giraffe'],['Tree','Fish','Car']];
     const sounds=[['Moon','Sun','Fish'],['Boat','Cat','Dog'],['Map','Pen','Cup']];
     const pool=[];
     for(let index=0;index<3;index++){
@@ -17,7 +17,7 @@ const Assessment = (() => {
       const shape=shapeSets[level][index];
       pool.push(question('Shapes','math','Tap the '+shape.toLowerCase()+'.',shapeSets[level].map(label=>option(label,{shape:label})),shape,true));
       const count=level+index+1;
-      pool.push(question('Counting','math','Tap the group with '+count+' dots.',[count,count+1,count+2].map(n=>option(n,{dots:n})),count,true));
+      pool.push(question('Counting','math','Tap the group with '+count+' balls.',[count,count+1,count+2].map(n=>option(n,{dots:n})),count,true));
       const letter=letters[level][index];
       pool.push(question('Letters','read','Tap the letter '+letter+'.',letters[level].map(label=>option(label)),letter));
       const word=sounds[level][index];
@@ -157,7 +157,13 @@ const Assessment = (() => {
       const mode=recommendation===0?'toddler':recommendation<=3?'beginner':recommendation<=6?'explorer':'advanced';
       return {version:2,level:recommendation,mode,confidence,read:Math.min(3,attempts.filter(a=>a.subject==='read'&&a.correct).length),
         math:Math.min(3,attempts.filter(a=>a.subject==='math'&&a.correct).length),
-        distribution:attempts.reduce((counts,item)=>({...counts,[item.tier]:(counts[item.tier]||0)+1}),{})};
+        distribution:attempts.reduce((counts,item)=>({...counts,[item.tier]:(counts[item.tier]||0)+1}),{}),
+        /* For the results screen and the parent: how many were right, and which topics need practice. */
+        total:attempts.length, correct:attempts.filter(a=>a.correct).length,
+        subjects:Object.fromEntries(['math','read'].map(subject=>{const list=attempts.filter(a=>a.subject===subject);return [subject,{right:list.filter(a=>a.correct).length,total:list.length}];})),
+        missed:[...new Set(attempts.filter(a=>!a.correct).map(a=>a.topic))],
+        strong:[...new Set(attempts.filter(a=>a.correct).map(a=>a.topic))].filter(topic=>!attempts.some(a=>a.topic===topic&&!a.correct)),
+        expected:range.anchor};
     }
     return {range,attempts,pickNext,answer,results};
   }

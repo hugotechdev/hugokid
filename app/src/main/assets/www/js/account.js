@@ -14,17 +14,33 @@ function routeByRole() {
 
 HK.screens.welcome = (el) => {
   el.classList.add('welcome');
-  el.innerHTML = `<div class="center-col">
-    <div class="hk-logo" aria-label="HUGO KID">
-      <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
-      <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
-    </div>
-    <div class="actions">
-      <button class="btn block blue" id="parent">Create a parent account</button>
-      <button class="btn block navy" id="school">School or teacher</button>
-      <button class="link-btn" id="login"><b>Sign in</b></button>
-      ${IS_WEB ? '<a class="btn block ghost" href="/download">Download APK</a>' : ''}
-    </div>
+  el.innerHTML = `<div class="center-col welcome-wrap">
+    <section class="w-intro" aria-label="About HUGO KID">
+      <h1 class="w-title">Fun games that build your child's <span class="w-mark">skills</span></h1>
+      <p class="w-lead">Racing, football and flying games, lessons by class, homework help and Nuru, a friendly helper. For children from Pre-school to Standard 7.</p>
+      <div class="w-stage" aria-hidden="true">
+        <div class="w-phone"><img src="img/app-home9.webp" alt=""></div>
+        <img class="w-m1" src="img/safari/twiga.webp" alt="">
+        <img class="w-m2" src="img/safari/simba.webp" alt="">
+        <img class="w-m3" src="img/safari/nuru.webp" alt="">
+      </div>
+    </section>
+    <section class="w-card">
+      <div class="hk-logo" aria-label="HUGO KID">
+        <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
+        <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
+      </div>
+      <p class="w-mobile-lead">Fun games, lessons and homework that build your child's skills.</p>
+      <div class="actions">
+        <button class="btn block blue" id="parent">${icon('users', 20)} Create a parent account</button>
+        <button class="btn block navy" id="school">${icon('build', 20)} School or teacher</button>
+        <button class="link-btn" id="login">Already have an account? <b>Sign in</b></button>
+        ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>
+        <p class="w-devices">Android · iPhone · Smart TV · Computer</p>` : ''}
+      </div>
+      <p class="w-trust">No adverts. Progress is kept on every device.</p>
+      ${IS_WEB ? '<a class="w-about" href="/kids-games">About HUGO KID</a>' : ''}
+    </section>
   </div>`;
   $('#parent', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'parent', tab: 'register' }); };
   $('#school', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'school', tab: 'register' }); };

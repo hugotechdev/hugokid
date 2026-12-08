@@ -29,7 +29,7 @@ function homeworkBadge(el, c) {
     const todo = list.filter(h => ['new', 'doing', 'returned'].includes(h.status));
     const badge = $('#hwbadge', el); if (!badge || !todo.length) return;
     badge.textContent = todo.length; badge.classList.remove('hidden');
-    const sub = $('#hwsub', el); if (sub) sub.textContent = todo.length === 1 ? 'Kazi 1 inakusubiri' : 'Kazi ' + todo.length + ' zinakusubiri';
+    const sub = $('#hwsub', el); if (sub) sub.textContent = todo.length === 1 ? '1 task waiting' : todo.length + ' tasks waiting';
   }).catch(() => {});
 }
 function greetOnce(c, text) {
@@ -55,6 +55,22 @@ HK.screens.home = (el) => {
   return homeStandard(el, c, mode);
 };
 
+/* The picture lesson to open next for a pre-reader: the open skill with the most questions the child has not seen yet. */
+function nextEarlySkill(c) {
+  const child = Store.child(c.id) || c;
+  let best = null, most = -1;
+  for (const skill of Object.values(Curriculum.skills)) {
+    if (!Curriculum.available(child, skill)) continue;
+    const early = (Curriculum.pools[skill.id] || []).filter(q => q.early);
+    if (!early.length) continue;
+    const seen = Curriculum.record(child, skill.id)?.seen || {};
+    const fresh = early.filter(q => !seen[q.id]).length + Math.random();
+    if (fresh > most) { most = fresh; best = skill.id; }
+  }
+  return best;
+}
+
+/* Home for the youngest children (ages 3 to 4): big pictures, few words, Nuru says each tile aloud. */
 function homeToddler(el, c) {
   const art = {
     colors: `<svg viewBox="0 0 100 100" width="96" height="96"><circle cx="34" cy="38" r="20" fill="#F65B4F"/><circle cx="66" cy="38" r="20" fill="#FFC20E"/><circle cx="34" cy="68" r="20" fill="#1EA7F0"/><circle cx="66" cy="68" r="20" fill="#0FB394"/></svg>`,
@@ -63,31 +79,36 @@ function homeToddler(el, c) {
     shapes: `<svg viewBox="0 0 100 100" width="96" height="96"><circle cx="30" cy="34" r="18" fill="#fff"/><path d="M70 14l20 36H50z" fill="#FFE27A"/><rect x="18" y="58" width="30" height="30" rx="4" fill="#FFE27A"/><path d="M72 56l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#fff"/></svg>`,
   };
   const tile = (go, p, say, label, cls, pic) => `<button class="tile big-t ${cls}" data-go="${go}" data-p='${p}' data-say="${esc(say)}">${pic}<div class="t-name">${label}</div></button>`;
+  const skill = nextEarlySkill(c);
   el.innerHTML = `
     <div class="scroll child-home-scroll">
       <div class="hero home-hero home-hero-small" style="padding:14px 16px">
         <div class="row">
-          <button id="me" class="av" aria-label="Wasifu wangu" style="border:0;padding:3px">${kidAvatar(c, 64)}</button>
-          <div class="hero-stats" style="margin:0;flex:1"><div style="justify-content:center">${icon('star', 26)}<b style="font-size:24px">${c.stars || 0}</b></div></div>
-          <button class="lock" id="par" aria-label="Mzazi">${icon('lock', 18)}</button>
+          <button id="me" class="av" aria-label="My profile" style="border:0;padding:3px">${kidAvatar(c, 64)}</button>
+          <div class="hero-stats" style="margin:0;flex:1">
+            <div style="justify-content:center">${icon('star', 26)}<b style="font-size:24px">${c.stars || 0}</b></div>
+            <div style="justify-content:center">${icon('coin', 26)}<b style="font-size:24px">${c.coins || 0}</b></div>
+          </div>
+          <button class="lock" id="par" aria-label="Parent">${icon('lock', 18)}</button>
         </div>
       </div>
       <div class="home-actions"><div class="tiles">
-        ${tile('tapGame', '{"kind":"colors"}', 'Rangi', 'Rangi', 'coral', art.colors)}
+        ${skill ? `<button class="tile big-t navy wide" data-go="skillPractice" data-p='${esc(JSON.stringify({ id: skill }))}' data-say="Learn with Nuru">${mascot('nuru', 96)}<div class="t-name">Learn with Nuru</div></button>` : ''}
+        ${tile('tapGame', '{"kind":"colors"}', 'Colours', 'Colours', 'coral', art.colors)}
         ${tile('animalGuide', '{}', 'Animals', 'Animals', 'sun', art.animals)}
-        ${tile('tapGame', '{"kind":"numbers"}', 'Namba', 'Namba', 'blue', art.numbers)}
-        ${tile('tapGame', '{"kind":"shapes"}', 'Maumbo', 'Maumbo', 'teal', art.shapes)}
-        ${tile('games', '{}', 'Michezo', 'Michezo', 'navy wide', mascot('simba', 92))}
-        <button class="tile white wide hidden" id="hwtile" data-go="hwList" data-say="Tasks from your teacher"><span class="badge hidden" id="hwbadge"></span>${mascot('tembo', 90)}<div class="t-name">Tasks</div></button>
+        ${tile('tapGame', '{"kind":"numbers"}', 'Numbers', 'Numbers', 'blue', art.numbers)}
+        ${tile('tapGame', '{"kind":"shapes"}', 'Shapes', 'Shapes', 'teal', art.shapes)}
+        <button class="tile big-t white" id="hwtile" data-go="hwList" data-say="Homework from your teacher"><span class="badge hidden" id="hwbadge"></span>${mascot('tembo', 90)}<div class="t-name">Homework</div></button>
+        ${tile('games', '{}', 'Games', 'Games', 'sun', mascot('simba', 92))}
       </div></div>
       ${saladHomeCard(c)}
     </div>`;
   kidNav(el, 'home');
   bindTiles(el, c);
-  HWDB.byChild(c.id).then(list => { if (list.some(h => ['new', 'doing', 'returned'].includes(h.status))) { $('#hwtile', el).classList.remove('hidden'); homeworkBadge(el, c); } }).catch(() => {});
+  homeworkBadge(el, c);
   $('#par', el).onclick = () => HK.askParent();
   $('#me', el).onclick = () => HK.go('kidProfile');
-  greetOnce(c, 'Habari ' + c.name + '! Gusa picha kuanza.');
+  greetOnce(c, 'Hello ' + c.name + '! Tap a picture to start.');
   HK.setBack(() => true);
 }
 

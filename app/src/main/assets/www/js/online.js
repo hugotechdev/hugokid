@@ -104,7 +104,12 @@ HK.screens.superHome = (el) => {
       const st = { unpaid: ['coral', 'Unpaid'], pending: ['sun', 'Awaiting verification'], paid: ['teal', 'Paid'] };
       const accessLabels = { active: 'Active', pending: 'Awaiting payment', blocked: 'Suspended' };
       const accessAction = status => status === 'active' ? 'Suspend' : status === 'pending' ? 'Approve account' : 'Activate';
-      body.innerHTML = `<div class="stat-grid">
+      const store = s.storage || { persistent: true };
+      const since = store.since ? new Date(store.since).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      body.innerHTML = `${store.persistent ? '' : `<div class="card" role="alert" style="border:2px solid var(--coral);background:#FFF1EF">
+          <h3 style="color:var(--coral)">${icon('alert', 20)} Accounts are not being kept</h3>
+          <p>This server has no Railway Volume, so every update erases all accounts. In Railway, add a Volume with mount path <b>/data</b> to the <b>hugokid</b> service.</p></div>`}
+        <div class="stat-grid">
           ${statCard('School', s.schools, 'build', 'var(--blue)')}${statCard('Teachers', s.teachers, 'user', 'var(--teal)')}${statCard('Parents', s.parents, 'users', 'var(--coral)')}
           ${statCard('Students', s.children, 'star', 'var(--sun-d)')}${statCard('Homework', s.homework, 'file', '#7B61FF')}${statCard('Revenue (TSh)', paid.toLocaleString(), 'coin', 'var(--navy)')}</div>
         <div class="section-title">Schools</div><input class="field" id="school-search" aria-label="Search schools" placeholder="Search school name or phone"><div id="school-bulk"></div>
@@ -132,6 +137,23 @@ HK.screens.superHome = (el) => {
             <input class="field" id="tr" placeholder="Region (e.g. westeurope)" value="${esc(ttsCfg.region || '')}">
             <input class="field" id="tk" type="password" placeholder="Speech key" style="margin-top:8px">
             <div class="btn-row" style="margin-top:10px"><button class="btn" id="savetts">${icon('check', 18)} Save</button><button class="btn ghost" id="testtts">${icon('volume', 18)} Test voice</button></div></div>
+          <div class="card"><h3>Email customers</h3>
+            <p style="font-size:13px">Customers also get emails by themselves for: welcome, new invoices, payment received and confirmed, unpaid invoice reminders (after 3 and 10 days) and account changes. Use this form for news, such as a new update.</p>
+            <p id="mail-ready" class="muted" style="font-size:13px"></p>
+            <label class="label" for="ann-audience">Send to</label>
+            <select class="field" id="ann-audience"><option value="all">All customers</option><option value="parents">Parents</option><option value="schools">Schools and tutors</option></select>
+            <label class="label" for="ann-subject">Subject</label>
+            <input class="field" id="ann-subject" maxlength="120" placeholder="For example: New games in HUGO KID">
+            <label class="label" for="ann-message">Message</label>
+            <textarea class="field" id="ann-message" maxlength="4000" rows="5" placeholder="Write the news for your customers"></textarea>
+            <button class="btn" id="ann-send" style="margin-top:10px">${icon('send', 18)} Send email and app notice</button>
+            <p id="ann-status" role="status" class="muted" style="margin-top:8px"></p>
+            <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Recent emails</summary><div id="mail-log" class="notr" style="font-size:13px;margin-top:8px"></div></details></div>
+          <div class="card"><h3>Data and backup</h3>
+            <p style="font-size:13px">${store.persistent ? `<span style="display:inline-flex;vertical-align:-3px;margin-right:4px">${icon('check', 16)}</span>Accounts are saved on permanent storage and stay after updates.` : 'Accounts are on temporary storage.'}${since ? ` Database in use since <b>${esc(since)}</b>. If this date changes after an update, tell your developer.` : ''}</p>
+            <button class="btn ghost" id="backup-download" style="margin-top:6px">${icon('download', 18)} Download backup</button>
+            <p class="muted" style="font-size:12px;margin-top:6px">A copy of all accounts, schools, children and homework records. Keep it somewhere safe and private, for example your own Google Drive. Download one each week.</p>
+            <p id="backup-status" role="status" class="muted"></p></div>
           <div class="card"><h3>Android download</h3>
             <p>Publish a signed HUGO KID APK using the same signing key as the previous public version.</p>
             <label class="label" for="android-apk">Android APK</label>
@@ -248,6 +270,46 @@ HK.screens.superHome = (el) => {
         }
       };
       $('#pw', body).onclick = () => HK.go('changePass');
+      const mailLabels = { sent: 'Sent', pending: 'Waiting', failed: 'Failed', expired: 'Not sent' };
+      const loadMail = async () => {
+        try {
+          const m = await Net.get('/api/admin/email');
+          if (!body.isConnected) return;
+          $('#mail-ready', body).innerHTML = m.ready ? `${icon('check', 14)} Email is set up.` : '<b style="color:var(--coral)">Email is not set up yet.</b> Add RESEND_API_KEY, MAIL_FROM and PUBLIC_APP_URL in Railway. Until then customers only see notices inside the app.';
+          $('#mail-log', body).innerHTML = m.recent.length ? m.recent.map(x => `<div style="padding:6px 0;border-bottom:1px solid rgba(13,36,97,.08)"><b>${esc(x.subject)}</b><br><span class="muted">${esc(x.recipient)} · ${esc(mailLabels[x.status] || x.status)} · ${esc(new Date(x.sent || x.created).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${x.status === 'failed' && x.error ? ' · ' + esc(x.error.slice(0, 120)) : ''}</span></div>`).join('') : '<p class="muted">No emails yet.</p>';
+        } catch {}
+      };
+      loadMail();
+      $('#ann-send', body).onclick = async () => {
+        const button = $('#ann-send', body), status = $('#ann-status', body);
+        const subject = $('#ann-subject', body).value.trim(), message = $('#ann-message', body).value.trim();
+        if (!subject || !message) { status.textContent = 'Write a subject and a message.'; return; }
+        const who = $('#ann-audience', body).selectedOptions[0].textContent.toLowerCase();
+        if (!confirm(`Send this to ${who}?`)) return;
+        button.disabled = true; status.textContent = 'Sending…';
+        try {
+          const r = await Net.post('/api/admin/announce', { audience: $('#ann-audience', body).value, subject, message });
+          status.textContent = `Sent to ${r.notified} customer${r.notified === 1 ? '' : 's'} in the app` + (r.email_ready ? `, ${r.emailed} by email.` : '. Email is not set up yet.');
+          $('#ann-subject', body).value = ''; $('#ann-message', body).value = '';
+          setTimeout(loadMail, 4000);
+        } catch (e) { status.textContent = e.message; }
+        finally { button.disabled = false; }
+      };
+      $('#backup-download', body).onclick = async () => {
+        const button = $('#backup-download', body), status = $('#backup-status', body);
+        button.disabled = true; status.textContent = 'Preparing the backup…';
+        try {
+          const response = await fetch(Net.base() + '/api/admin/backup', { headers: { Authorization: 'Bearer ' + Net.token() } });
+          if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'The backup could not be made.');
+          const blob = await response.blob(), link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = (/filename="([^"]+)"/.exec(response.headers.get('content-disposition') || '') || [])[1] || 'hugokid-backup.db';
+          document.body.append(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          status.textContent = 'Backup downloaded.';
+        } catch (e) { status.textContent = e.message; }
+        finally { button.disabled = false; }
+      };
       const passkeyStatus = $('#passkey-status', body), passkeyAdd = $('#passkey-add', body);
       const day = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
       const loadPasskeys = async () => {
