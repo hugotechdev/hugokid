@@ -89,7 +89,7 @@ function homeToddler(el, c) {
             <div style="justify-content:center">${icon('star', 26)}<b style="font-size:24px">${c.stars || 0}</b></div>
             <div style="justify-content:center">${icon('coin', 26)}<b style="font-size:24px">${c.coins || 0}</b></div>
           </div>
-          <button class="lock" id="par" aria-label="Parent">${icon('lock', 18)}</button>
+          <div class="hero-btns">${Store.children().length > 1 ? `<button class="lock" id="switch" aria-label="Switch player">${icon('users', 18)}</button>` : ''}<button class="lock" id="par" aria-label="Parent">${icon('lock', 18)}</button></div>
         </div>
       </div>
       <div class="home-actions"><div class="tiles">
@@ -107,6 +107,7 @@ function homeToddler(el, c) {
   bindTiles(el, c);
   homeworkBadge(el, c);
   $('#par', el).onclick = () => HK.askParent();
+  const sw = $('#switch', el); if (sw) sw.onclick = () => { Sfx.tap(); HK.go('pickChild', {}, { reset: true }); };
   $('#me', el).onclick = () => HK.go('kidProfile');
   greetOnce(c, 'Hello ' + c.name + '! Tap a picture to start.');
   HK.setBack(() => true);
@@ -157,7 +158,7 @@ function homeStandard(el, c, mode) {
         <div class="row">
           <button id="me" class="av" aria-label="Wasifu wangu" style="border:0;padding:3px">${kidAvatar(c, 58)}</button>
           <div><div class="hi">${greet},</div><div class="nm">${esc(c.name)}</div></div>
-          <button class="lock" id="par">${icon('lock', 16)} Mzazi</button>
+          <div class="hero-btns">${Store.children().length > 1 ? `<button class="lock" id="switch" aria-label="Switch player">${icon('users', 16)}</button>` : ''}<button class="lock" id="par">${icon('lock', 16)} Mzazi</button></div>
         </div>
         <div class="lvl">
           <div class="lvl-top"><span>Ngazi ${lv.level} · ${esc(MODES[mode].name)}</span><span>Nyota ${lv.left} kufika ngazi ${lv.level + 1}</span></div>
@@ -203,6 +204,7 @@ function homeStandard(el, c, mode) {
     $('#annsay', el).onclick = () => speak(a.title + '. ' + (a.body || ''));
   }).catch(() => {});
   $('#par', el).onclick = () => HK.askParent();
+  const sw = $('#switch', el); if (sw) sw.onclick = () => { Sfx.tap(); HK.go('pickChild', {}, { reset: true }); };
   $('#me', el).onclick = () => HK.go('kidProfile');
   greetOnce(c, greet + ' ' + c.name);
   HK.setBack(() => true);

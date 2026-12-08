@@ -135,7 +135,7 @@ html.tv .home-hero .nm {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html.tv .home-hero .row .lock {
+html.tv .home-hero .row .hero-btns {
   position: absolute;
   top: 12px;
   right: 12px;

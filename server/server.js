@@ -26,6 +26,7 @@ const mailer = require('./mailer');
 
 const PORT = Number(process.env.PORT ?? 8800);
 const WEB = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
+const APP_VERSION = (() => { try { return require('../package.json').version || ''; } catch { return ''; } })();
 /* Older browsers (smart TVs, old phones) get copies of the JavaScript and CSS made by scripts/build-legacy.cjs.
    A copy is only used while it still matches its source file, so a forgotten rebuild never serves stale code. */
 const LEGACY = path.join(__dirname, 'legacy');
@@ -220,6 +221,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { ok: true });
+      /* The web app compares this with its own version and offers a reload when a new release is live. */
+      if (url.pathname === '/api/version' && req.method === 'GET') return json(res, 200, { version: APP_VERSION }, { 'cache-control': 'no-store' });
       /* Overall ceiling per network address: 600 API requests a minute. */
       limits.hit('api-ip:' + limits.clientIp(req), 600, 60e3, 'Too many requests. Slow down and try again.');
 

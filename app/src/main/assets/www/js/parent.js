@@ -200,11 +200,62 @@ HK.screens.childForm = (el, p) => {
   const more = $('#more', el); if (more) more.onclick = () => save(true);
   const pl = $('#place', el); if (pl) pl.onclick = () => { Store.setActive(c.id); if (!Store.parent()?.pinHash) return HK.go('pin', { mode: 'create', forChildMode: true, openPlacement: true }); HK.go('placement'); };
   const del = $('#del', el);
-  if (del) del.onclick = () => confirmBox(el, 'Futa ' + c.name + '?', "Their stars, coins and progress will be deleted.", "Yes, delete", () => {
-    Store.removeChild(c.id);
-    if (Store.activeId() === c.id) Store.setActive(Store.children()[0].id);
+  if (del) del.onclick = () => confirmBox(el, 'Remove ' + c.name + '?', "Their stars, coins and progress will be deleted on every device.", "Yes, remove", async () => {
+    if (!await removeChildEverywhere(c)) return;
     HK.back();
   });
+};
+
+/* Removes a child profile from the family account and from this device. */
+async function removeChildEverywhere(c) {
+  if (c.serverId && Net.role() === 'parent') {
+    if (!Net.online()) { toast('Connect to the internet to remove a child profile.'); return false; }
+    try { await Net.del('/api/children/' + c.serverId); }
+    catch (e) { if (e.status !== 404) { toast(e.message || 'Could not remove the profile.'); return false; } }
+  }
+  Store.removeChild(c.id);
+  if (Store.activeId() === c.id) Store.setActive(Store.children()[0]?.id || null);
+  return true;
+}
+
+/* Profiles with the same name, usually made again on another phone or after reinstalling. */
+function duplicateGroups() {
+  const groups = {};
+  for (const c of Store.children()) {
+    const key = String(c.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    (groups[key] = groups[key] || []).push(c);
+  }
+  return Object.values(groups).filter(g => g.length > 1);
+}
+
+HK.screens.dupKids = (el) => {
+  const draw = () => {
+    const groups = duplicateGroups();
+    const usage = c => (c.stars || 0) * 1000 + (c.coins || 0) + Object.keys(c.curriculum || {}).length;
+    el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk" aria-label="Back">${icon('back')}</button><h1>Repeated profiles</h1></div>
+      <div class="scroll">
+        ${groups.length ? `<p class="muted" style="margin:0 0 14px">These children appear more than once. Keep one profile for each child and remove the others. The one marked <b>Most progress</b> is usually the one to keep.</p>` : '<div class="card"><h3>All tidy</h3><p class="muted">Every child now has one profile.</p></div>'}
+        ${groups.map(g => {
+          const best = g.slice().sort((a, b) => usage(b) - usage(a))[0];
+          return `<div class="card dup-group"><h3>${esc(g[0].name)} <span class="muted" style="font-weight:500">· ${g.length} profiles</span></h3>
+            ${g.map(c => `<div class="dup-row">${kidAvatar(c, 52)}
+              <div class="grow"><b>${esc(c.name)}</b>${c === best ? ' <span class="dup-keep">Most progress</span>' : ''}
+                <small>${c.birth ? ageYears(c.birth) + ' years' : 'Age not set'} · ${c.stars || 0} stars · ${c.coins || 0} coins${c.school ? ' · ' + esc(c.school) : ''}${c.created ? ' · added ' + new Date(c.created).toLocaleDateString() : ''}</small></div>
+              <button class="btn small ghost" data-rm="${esc(c.id)}">${icon('trash', 16)} Remove</button></div>`).join('')}
+          </div>`;
+        }).join('')}
+      </div>`;
+    $('#bk', el).onclick = () => HK.back();
+    $$('[data-rm]', el).forEach(b => b.onclick = () => {
+      const c = Store.child(b.dataset.rm);
+      if (!c) return;
+      confirmBox(el, 'Remove this ' + c.name + '?', 'This profile, its stars and its progress are deleted on every device.', 'Remove', async () => {
+        if (await removeChildEverywhere(c)) { toast(c.name + ' removed'); draw(); }
+      });
+    });
+  };
+  draw();
+  if (Net.online() && Net.role() === 'parent') SchoolSync.pullChildren().then(n => { if (n) draw(); }).catch(() => {});
 };
 
 HK.screens.parentHome = (el, p) => {
@@ -215,17 +266,26 @@ HK.screens.parentHome = (el, p) => {
       <img src="img/mark.webp" style="width:34px;height:34px;object-fit:contain">
       <div class="grow" style="min-width:0"><h1 style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Parent</h1></div>
       <button class="chip" id="customer-notices">Notifications</button><button class="btn small" id="tochild">${icon('home', 18)} Switch to child mode</button>
+      ${Net.token() ? `<button class="icon-btn" id="signout" aria-label="Sign out" title="Sign out">${icon('logout', 20)}</button>` : ''}
     </div>
     <div class="seg">
-      <button data-t="kids">Watoto</button>
+      <button data-t="kids">Children</button>
       <button data-t="hw">Homework</button>
       <button data-t="school">School</button>
-      <button data-t="set">Mipangilio</button>
+      <button data-t="set">Settings</button>
     </div>
     <div class="scroll" id="body"></div>`;
 
   bindCustomerNotices(el);
   $('#tochild', el).onclick = () => HK.toChild();
+  const signOut = () => confirmBox(el, 'Sign out?', 'The children on this device go back to the start screen. Sign in again with your email and password.', 'Sign out', () => { Net.logout(); HK.parentEntryToken = null; routeByRole(); });
+  const so = $('#signout', el); if (so) so.onclick = signOut;
+  /* Ask about a waiting app update as soon as the parent is in. */
+  AppUpdate.check(true).then(info => { if (info) AppUpdate.offer(); });
+  if (Net.online() && Net.role() === 'parent') {
+    const token = Net.token();
+    SchoolSync.pullChildren().then(n => { if (n && Net.token() === token && tab === 'kids' && el.isConnected) show('kids'); }).catch(() => {});
+  }
   HK.setBack(() => { if (Store.parent()?.pinHash) HK.toChild(); return true; });
 
   const tabs = $$('.seg button', el);
@@ -237,13 +297,24 @@ HK.screens.parentHome = (el, p) => {
     body.scrollTop = 0;
     if (t === 'kids') {
       renderKids(body);
+      const dups = duplicateGroups();
+      if (dups.length) {
+        body.insertAdjacentHTML('afterbegin', `<div class="card dup-card"><h3>${icon('users', 20)} Some children appear more than once</h3><p>${dups.map(g => esc(g[0].name) + ' (' + g.length + ')').join(', ')}. Keep one profile for each child.</p><button class="btn small" id="review-dups">Review profiles</button></div>`);
+        $('#review-dups', body).onclick = () => HK.go('dupKids');
+      }
       if (!Store.parent()?.pinHash) {
         body.insertAdjacentHTML('afterbegin', '<div class="card"><h3>Parent PIN</h3><p>Set up your PIN before switching to child mode or approving extra time on this device.</p><button class="btn small" id="set-parent-pin">Set up parent PIN</button></div>');
         $('#set-parent-pin', body).onclick = () => HK.go('pin', { mode: 'create', fromDashboard: true });
       }
     }
     if (t === 'hw') renderHw(body);
-    if (t === 'set') renderSettings(body);
+    if (t === 'set') {
+      renderSettings(body);
+      if (Net.token()) {
+        body.insertAdjacentHTML('beforeend', `<div class="set-group">Account</div><button class="set-row" id="signout2" style="--acc:#E0476B"><span class="set-ic">${icon('logout', 20)}</span><span class="grow"><b>Sign out</b><small>${esc(Net.acct()?.user?.email || '')}</small></span></button>`);
+        $('#signout2', body).onclick = signOut;
+      }
+    }
     if (t === 'school') renderParentSchool(body);
     if (t === 'kids' || t === 'set') {
       const addCard = () => { if (!$('.update-card', body) && AppUpdate.info) { body.insertAdjacentHTML('afterbegin', AppUpdate.card()); AppUpdate.bind(body); } };

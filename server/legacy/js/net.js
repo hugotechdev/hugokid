@@ -122,7 +122,7 @@ const Net = {
       }
       if (r.status === 403 && j.access_status) this.applyAccess(token, __spreadProps(__spreadValues({}, this.user()), { access_status: j.access_status }));
     }
-    if (!r.ok) throw new Error(j.error || "Request failed: " + r.status);
+    if (!r.ok) throw Object.assign(new Error(j.error || "Request failed: " + r.status), { status: r.status });
     return j;
   },
   get(p) {

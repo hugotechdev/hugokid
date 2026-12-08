@@ -299,3 +299,16 @@
 .result-advice{margin-top:8px}
 .update-card{border:2px solid #1EA7F0;background:#EEF8FF}
 .update-ic{width:44px;height:44px;border-radius:14px;background:#1EA7F0;color:#fff;display:grid;place-items:center;flex:none}
+/* Update bar (web), switch player button, repeated profiles */
+#web-update{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;display:flex;align-items:center;gap:12px;width:min(440px,calc(100vw - 24px));padding:12px 12px 12px 16px;border-radius:18px;background:#0D2461;color:#fff;box-shadow:0 18px 40px -12px rgba(13,36,97,.55);animation:wuIn .45s cubic-bezier(.2,.8,.2,1) both}
+#web-update b{flex:1;font-size:15px;line-height:1.3}
+#web-update span{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#1EA7F0;flex:none}
+#web-update .btn{background:#FFE7A8;color:#0D2461;box-shadow:none;white-space:nowrap}
+@keyframes wuIn{from{opacity:0;transform:translate(-50%,30px)}to{opacity:1;transform:translate(-50%,0)}}
+.hero-btns{display:flex;gap:8px;align-items:center;justify-self:end;margin-left:auto}
+.hero-btns .lock{margin:0}
+.dup-card{border:2px solid #F5A524;background:#FFF8E6;grid-column:1/-1}
+.dup-card h3{display:flex;align-items:center;gap:8px}
+.dup-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.dup-row small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.dup-keep{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#E3F6F1;color:#0A7F69;font-size:11.5px;font-weight:700}

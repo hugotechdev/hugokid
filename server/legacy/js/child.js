@@ -58,11 +58,18 @@ HK.screens.pickChild = (el) => {
     HK.go("home", {}, { reset: true });
   });
   $("#par", el).onclick = () => HK.askParent();
+  if (Net.online() && Net.role() === "parent" && !el.dataset.pulled) {
+    el.dataset.pulled = "1";
+    SchoolSync.pullChildren().then((n) => {
+      if (n && el.isConnected) HK.screens.pickChild(el);
+    }).catch(() => {
+    });
+  }
 };
 HK.screens.kidProfile = (el) => {
   const c = Store.active();
   const caption = I18N.lang === "en" ? "Avatar" : "Picha";
-  el.innerHTML = '\n    <div class="topbar"><button class="icon-btn" id="bk" aria-label="Nyuma">'.concat(icon("back"), '</button><h1>My profile</h1></div>\n    <div class="scroll">\n      <div class="card profile-preview"><div id="avatar-now">').concat(kidAvatar(c, 106), "</div>\n        <h2>").concat(esc(c.name), '</h2></div>\n      <div class="section-title">Choose an avatar</div>\n      <div class="profile-avatars">\n        ').concat(KID_AVATARS.map((id) => '<button data-avatar="'.concat(id, '" aria-label="').concat(caption, " ").concat(id, '" aria-pressed="').concat(c.avatar === id, '">').concat(kidAvatar(__spreadProps(__spreadValues({}, c), { avatar: id }), 84), "</button>")).join(""), '\n        <button class="avatar-reset" data-avatar="" aria-pressed="').concat(!kidAvatarSrc(c), '">').concat(kidAvatar(__spreadProps(__spreadValues({}, c), { avatar: "" }), 52), "<span>Original avatar</span></button>\n      </div>\n      ").concat(Store.children().length > 1 ? '<button class="btn ghost block" id="switch-kid">'.concat(icon("users", 22), " Badilisha mtoto</button>") : "", "\n    </div>");
+  el.innerHTML = '\n    <div class="topbar"><button class="icon-btn" id="bk" aria-label="Nyuma">'.concat(icon("back"), '</button><h1>My profile</h1></div>\n    <div class="scroll">\n      <div class="card profile-preview"><div id="avatar-now">').concat(kidAvatar(c, 106), "</div>\n        <h2>").concat(esc(c.name), '</h2></div>\n      <div class="section-title">Choose an avatar</div>\n      <div class="profile-avatars">\n        ').concat(KID_AVATARS.map((id) => '<button data-avatar="'.concat(id, '" aria-label="').concat(caption, " ").concat(id, '" aria-pressed="').concat(c.avatar === id, '">').concat(kidAvatar(__spreadProps(__spreadValues({}, c), { avatar: id }), 84), "</button>")).join(""), '\n        <button class="avatar-reset" data-avatar="" aria-pressed="').concat(!kidAvatarSrc(c), '">').concat(kidAvatar(__spreadProps(__spreadValues({}, c), { avatar: "" }), 52), "<span>Original avatar</span></button>\n      </div>\n      ").concat(Store.children().length > 1 ? '<button class="btn ghost block" id="switch-kid">'.concat(icon("users", 22), " Switch player</button>") : "", "\n    </div>");
   $("#bk", el).onclick = () => HK.back();
   const pickChild = $("#switch-kid", el);
   if (pickChild) pickChild.onclick = () => HK.go("pickChild", {}, { reset: true });

@@ -43,14 +43,29 @@ const SchoolSync = {
     if (Net.token() === token && !Net.accessScreen()) Store.set("lastPush", Date.now());
   },
   async pullChildren() {
+    var _a;
     if (Net.role() !== "parent" || Net.accessScreen()) return 0;
     const token = Net.token();
     const list = await Net.get("/api/children");
     if (Net.token() !== token || Net.accessScreen()) return 0;
     let added = 0;
+    if (list.length) {
+      const live = new Set(list.map((s) => s.id));
+      for (const c of Store.children()) {
+        if (c.serverId && !live.has(c.serverId)) {
+          Store.removeChild(c.id);
+          added++;
+        }
+      }
+      if (Store.activeId() && !Store.child(Store.activeId())) Store.setActive(((_a = Store.children()[0]) == null ? void 0 : _a.id) || null);
+    }
     for (const s of list) {
       const local = Store.children().find((c2) => c2.serverId === s.id || s.local_id && c2.id === s.local_id);
       if (local) {
+        if (s.name && local.name !== s.name) {
+          local.name = s.name;
+          added++;
+        }
         local.serverId = s.id;
         local.school = s.school;
         local.className = s.class_name;
@@ -61,8 +76,8 @@ const SchoolSync = {
       const c = Object.assign(
         { id: s.local_id || uid(), name: s.name, birth: s.birth || "", color: s.color || AVATAR_COLORS[0], religion: "values", faithOn: true, stars: 0, coins: 0, created: Date.now() },
         Object.fromEntries(PROFILE_KEYS.filter((key) => {
-          var _a;
-          return ((_a = pr.profile) == null ? void 0 : _a[key]) !== void 0;
+          var _a2;
+          return ((_a2 = pr.profile) == null ? void 0 : _a2[key]) !== void 0;
         }).map((key) => [key, pr.profile[key]])),
         { serverId: s.id, school: s.school, className: s.class_name }
       );

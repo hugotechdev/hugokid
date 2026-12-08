@@ -45,6 +45,11 @@ HK.screens.pickChild = (el) => {
     HK.go('home', {}, { reset: true });
   });
   $('#par', el).onclick = () => HK.askParent();
+  /* Keep the list the same on every device of the family. */
+  if (Net.online() && Net.role() === 'parent' && !el.dataset.pulled) {
+    el.dataset.pulled = '1';
+    SchoolSync.pullChildren().then(n => { if (n && el.isConnected) HK.screens.pickChild(el); }).catch(() => {});
+  }
 };
 
 HK.screens.kidProfile = (el) => {
@@ -60,7 +65,7 @@ HK.screens.kidProfile = (el) => {
         ${KID_AVATARS.map(id => `<button data-avatar="${id}" aria-label="${caption} ${id}" aria-pressed="${c.avatar === id}">${kidAvatar({ ...c, avatar: id }, 84)}</button>`).join('')}
         <button class="avatar-reset" data-avatar="" aria-pressed="${!kidAvatarSrc(c)}">${kidAvatar({ ...c, avatar: '' }, 52)}<span>Original avatar</span></button>
       </div>
-      ${Store.children().length > 1 ? `<button class="btn ghost block" id="switch-kid">${icon('users', 22)} Badilisha mtoto</button>` : ''}
+      ${Store.children().length > 1 ? `<button class="btn ghost block" id="switch-kid">${icon('users', 22)} Switch player</button>` : ''}
     </div>`;
   $('#bk', el).onclick = () => HK.back();
   const pickChild = $('#switch-kid', el);

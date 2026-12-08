@@ -17,7 +17,7 @@ body.is-adult #app { background: var(--bg); }
   body.is-adult .screen:not(.dash-screen) > .seg,
   body.is-adult .screen:not(.dash-screen) > .scroll { width: 100%; max-width: 980px; margin-left: auto; margin-right: auto; }
   body.is-adult .screen:not(.dash-screen) > .seg { max-width: 948px; }
-  body.is-adult [data-screen="parentHome"] #body:has(> .card + .card) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-content: start; }
+  body.is-adult [data-screen="parentHome"] #body:has(> .card + .card) { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 0 16px; align-content: start; }
   body.is-adult [data-screen="parentHome"] #body > .btn.block { grid-column: 1 / -1; }
 }
 

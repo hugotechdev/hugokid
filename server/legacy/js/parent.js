@@ -230,17 +230,87 @@ HK.screens.childForm = (el, p) => {
     HK.go("placement");
   };
   const del = $("#del", el);
-  if (del) del.onclick = () => confirmBox(el, "Futa " + c.name + "?", "Their stars, coins and progress will be deleted.", "Yes, delete", () => {
-    Store.removeChild(c.id);
-    if (Store.activeId() === c.id) Store.setActive(Store.children()[0].id);
+  if (del) del.onclick = () => confirmBox(el, "Remove " + c.name + "?", "Their stars, coins and progress will be deleted on every device.", "Yes, remove", async () => {
+    if (!await removeChildEverywhere(c)) return;
     HK.back();
+  });
+};
+async function removeChildEverywhere(c) {
+  var _a;
+  if (c.serverId && Net.role() === "parent") {
+    if (!Net.online()) {
+      toast("Connect to the internet to remove a child profile.");
+      return false;
+    }
+    try {
+      await Net.del("/api/children/" + c.serverId);
+    } catch (e) {
+      if (e.status !== 404) {
+        toast(e.message || "Could not remove the profile.");
+        return false;
+      }
+    }
+  }
+  Store.removeChild(c.id);
+  if (Store.activeId() === c.id) Store.setActive(((_a = Store.children()[0]) == null ? void 0 : _a.id) || null);
+  return true;
+}
+function duplicateGroups() {
+  const groups = {};
+  for (const c of Store.children()) {
+    const key = String(c.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+    (groups[key] = groups[key] || []).push(c);
+  }
+  return Object.values(groups).filter((g) => g.length > 1);
+}
+HK.screens.dupKids = (el) => {
+  const draw = () => {
+    const groups = duplicateGroups();
+    const usage = (c) => (c.stars || 0) * 1e3 + (c.coins || 0) + Object.keys(c.curriculum || {}).length;
+    el.innerHTML = '<div class="topbar"><button class="icon-btn" id="bk" aria-label="Back">'.concat(icon("back"), '</button><h1>Repeated profiles</h1></div>\n      <div class="scroll">\n        ').concat(groups.length ? '<p class="muted" style="margin:0 0 14px">These children appear more than once. Keep one profile for each child and remove the others. The one marked <b>Most progress</b> is usually the one to keep.</p>' : '<div class="card"><h3>All tidy</h3><p class="muted">Every child now has one profile.</p></div>', "\n        ").concat(groups.map((g) => {
+      const best = g.slice().sort((a, b) => usage(b) - usage(a))[0];
+      return '<div class="card dup-group"><h3>'.concat(esc(g[0].name), ' <span class="muted" style="font-weight:500">· ').concat(g.length, " profiles</span></h3>\n            ").concat(g.map((c) => '<div class="dup-row">'.concat(kidAvatar(c, 52), '\n              <div class="grow"><b>').concat(esc(c.name), "</b>").concat(c === best ? ' <span class="dup-keep">Most progress</span>' : "", "\n                <small>").concat(c.birth ? ageYears(c.birth) + " years" : "Age not set", " · ").concat(c.stars || 0, " stars · ").concat(c.coins || 0, " coins").concat(c.school ? " · " + esc(c.school) : "").concat(c.created ? " · added " + new Date(c.created).toLocaleDateString() : "", '</small></div>\n              <button class="btn small ghost" data-rm="').concat(esc(c.id), '">').concat(icon("trash", 16), " Remove</button></div>")).join(""), "\n          </div>");
+    }).join(""), "\n      </div>");
+    $("#bk", el).onclick = () => HK.back();
+    $$("[data-rm]", el).forEach((b) => b.onclick = () => {
+      const c = Store.child(b.dataset.rm);
+      if (!c) return;
+      confirmBox(el, "Remove this " + c.name + "?", "This profile, its stars and its progress are deleted on every device.", "Remove", async () => {
+        if (await removeChildEverywhere(c)) {
+          toast(c.name + " removed");
+          draw();
+        }
+      });
+    });
+  };
+  draw();
+  if (Net.online() && Net.role() === "parent") SchoolSync.pullChildren().then((n) => {
+    if (n) draw();
+  }).catch(() => {
   });
 };
 HK.screens.parentHome = (el, p) => {
   let tab = p.tab || "kids";
-  el.innerHTML = '\n    <div class="topbar">\n      <img src="img/mark.webp" style="width:34px;height:34px;object-fit:contain">\n      <div class="grow" style="min-width:0"><h1 style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Parent</h1></div>\n      <button class="chip" id="customer-notices">Notifications</button><button class="btn small" id="tochild">'.concat(icon("home", 18), ' Switch to child mode</button>\n    </div>\n    <div class="seg">\n      <button data-t="kids">Watoto</button>\n      <button data-t="hw">Homework</button>\n      <button data-t="school">School</button>\n      <button data-t="set">Mipangilio</button>\n    </div>\n    <div class="scroll" id="body"></div>');
+  el.innerHTML = '\n    <div class="topbar">\n      <img src="img/mark.webp" style="width:34px;height:34px;object-fit:contain">\n      <div class="grow" style="min-width:0"><h1 style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Parent</h1></div>\n      <button class="chip" id="customer-notices">Notifications</button><button class="btn small" id="tochild">'.concat(icon("home", 18), " Switch to child mode</button>\n      ").concat(Net.token() ? '<button class="icon-btn" id="signout" aria-label="Sign out" title="Sign out">'.concat(icon("logout", 20), "</button>") : "", '\n    </div>\n    <div class="seg">\n      <button data-t="kids">Children</button>\n      <button data-t="hw">Homework</button>\n      <button data-t="school">School</button>\n      <button data-t="set">Settings</button>\n    </div>\n    <div class="scroll" id="body"></div>');
   bindCustomerNotices(el);
   $("#tochild", el).onclick = () => HK.toChild();
+  const signOut = () => confirmBox(el, "Sign out?", "The children on this device go back to the start screen. Sign in again with your email and password.", "Sign out", () => {
+    Net.logout();
+    HK.parentEntryToken = null;
+    routeByRole();
+  });
+  const so = $("#signout", el);
+  if (so) so.onclick = signOut;
+  AppUpdate.check(true).then((info) => {
+    if (info) AppUpdate.offer();
+  });
+  if (Net.online() && Net.role() === "parent") {
+    const token = Net.token();
+    SchoolSync.pullChildren().then((n) => {
+      if (n && Net.token() === token && tab === "kids" && el.isConnected) show("kids");
+    }).catch(() => {
+    });
+  }
   HK.setBack(() => {
     var _a;
     if ((_a = Store.parent()) == null ? void 0 : _a.pinHash) HK.toChild();
@@ -248,7 +318,7 @@ HK.screens.parentHome = (el, p) => {
   });
   const tabs = $$(".seg button", el);
   const show = (t) => {
-    var _a;
+    var _a, _b, _c;
     tab = t;
     HK.stack[HK.stack.length - 1].params.tab = t;
     tabs.forEach((b) => b.classList.toggle("on", b.dataset.t === t));
@@ -256,13 +326,24 @@ HK.screens.parentHome = (el, p) => {
     body.scrollTop = 0;
     if (t === "kids") {
       renderKids(body);
+      const dups = duplicateGroups();
+      if (dups.length) {
+        body.insertAdjacentHTML("afterbegin", '<div class="card dup-card"><h3>'.concat(icon("users", 20), " Some children appear more than once</h3><p>").concat(dups.map((g) => esc(g[0].name) + " (" + g.length + ")").join(", "), '. Keep one profile for each child.</p><button class="btn small" id="review-dups">Review profiles</button></div>'));
+        $("#review-dups", body).onclick = () => HK.go("dupKids");
+      }
       if (!((_a = Store.parent()) == null ? void 0 : _a.pinHash)) {
         body.insertAdjacentHTML("afterbegin", '<div class="card"><h3>Parent PIN</h3><p>Set up your PIN before switching to child mode or approving extra time on this device.</p><button class="btn small" id="set-parent-pin">Set up parent PIN</button></div>');
         $("#set-parent-pin", body).onclick = () => HK.go("pin", { mode: "create", fromDashboard: true });
       }
     }
     if (t === "hw") renderHw(body);
-    if (t === "set") renderSettings(body);
+    if (t === "set") {
+      renderSettings(body);
+      if (Net.token()) {
+        body.insertAdjacentHTML("beforeend", '<div class="set-group">Account</div><button class="set-row" id="signout2" style="--acc:#E0476B"><span class="set-ic">'.concat(icon("logout", 20), '</span><span class="grow"><b>Sign out</b><small>').concat(esc(((_c = (_b = Net.acct()) == null ? void 0 : _b.user) == null ? void 0 : _c.email) || ""), "</small></span></button>"));
+        $("#signout2", body).onclick = signOut;
+      }
+    }
     if (t === "school") renderParentSchool(body);
     if (t === "kids" || t === "set") {
       const addCard = () => {
