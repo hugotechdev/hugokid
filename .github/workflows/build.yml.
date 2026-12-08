@@ -1,0 +1,99 @@
+name: Build HUGO KID APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Verify API and SQLite workflows
+        run: npm test
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+
+      # Ufunguo wa kudumu: weka HK_KEYSTORE_B64, HK_KEYSTORE_PASSWORD, HK_KEY_ALIAS na HK_KEY_PASSWORD
+      # kwenye Settings -> Secrets and variables -> Actions. Bila hivyo, APK ya debug inajengwa.
+      - name: Build APK
+        env:
+          HK_KEYSTORE_B64: ${{ secrets.HK_KEYSTORE_B64 }}
+          HK_KEYSTORE_PASSWORD: ${{ secrets.HK_KEYSTORE_PASSWORD }}
+          HK_KEY_ALIAS: ${{ secrets.HK_KEY_ALIAS }}
+          HK_KEY_PASSWORD: ${{ secrets.HK_KEY_PASSWORD }}
+        run: |
+          if [ -n "$HK_KEYSTORE_B64" ]; then
+            echo "$HK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hugokid.keystore"
+            export HK_KEYSTORE_FILE="$RUNNER_TEMP/hugokid.keystore"
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk HUGO-KID.apk
+            rm -f "$HK_KEYSTORE_FILE"
+          else
+            echo "::warning::HK_KEYSTORE_B64 haijawekwa: inajenga APK ya debug. Simu hazitaweza kusasisha kati ya builds."
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk HUGO-KID.apk
+          fi
+          echo "SHA-256 ya APK (weka kama HUGO_APK_SHA256 kwenye Railway):"
+          sha256sum HUGO-KID.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HUGO-KID-APK
+          path: HUGO-KID.apk
+
+      - name: Publish signed Android update to Railway
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        env:
+          HK_KEYSTORE_B64: ${{ secrets.HK_KEYSTORE_B64 }}
+          HK_DEPLOY_TOKEN: ${{ secrets.HK_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$HK_KEYSTORE_B64" ]]; then
+            echo 'Debug APK retained as a build artifact.'
+            exit 0
+          fi
+          if [[ -z "$HK_DEPLOY_TOKEN" ]]; then
+            echo '::warning::Set HK_DEPLOY_TOKEN in GitHub Actions Secrets and Railway to publish the APK.'
+            exit 0
+          fi
+
+          code=$(awk '$1 == "versionCode" { print $2 }' app/build.gradle)
+          version=$(awk -F '"' '/^[[:space:]]*versionName[[:space:]]/ { print $2 }' app/build.gradle)
+          if [[ ! "$code" =~ ^[1-9][0-9]*$ || -z "$version" ]]; then
+            echo '::error::Android versionCode or versionName is missing.'
+            exit 1
+          fi
+
+          response="$RUNNER_TEMP/hugokid-publish.json"
+          curl --proto '=https' --fail-with-body --silent --show-error \
+            --connect-timeout 10 --max-time 75 --retry 5 --retry-delay 10 --retry-connrefused \
+            --header "Authorization: Bearer $HK_DEPLOY_TOKEN" \
+            --header "X-Version-Code: $code" \
+            --header "X-Version-Name: $version" \
+            --header 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @HUGO-KID.apk \
+            --output "$response" \
+            'https://kid.hugotech.co.tz/api/ci/android-release'
+
+          checksum=$(sha256sum HUGO-KID.apk | cut -d ' ' -f 1)
+          node -e '
+            const [file, code, name, checksum] = process.argv.slice(1);
+            const result = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+            if (!result.available || result.versionCode !== Number(code) || result.versionName !== name || result.sha256 !== checksum) {
+              throw new Error("The server did not confirm the expected Android release.");
+            }
+            console.log("Published HUGO KID " + name + " (" + code + ").");
+          ' "$response" "$code" "$version" "$checksum"
