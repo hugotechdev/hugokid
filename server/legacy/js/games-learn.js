@@ -6,7 +6,7 @@ HK.screens.g_balloons = (el, p) => {
   const makeQ = () => {
     const item = kit.episode.items[i];
     const dots = kit.level === 1 ? Number(item.answer) : 0;
-    return { text: item.text, ans: Number(item.answer), dots, say: dots ? "Count the stars. How many are there?" : item.text };
+    return { text: item.text, ans: Number(item.answer), dots, say: dots ? "Count the stars. How many are there?" : item.say || item.text };
   };
   kit.body.innerHTML = '<div class="g-progress" id="pr"></div><div class="g-q" id="q"></div><div id="sky" style="flex:1;position:relative;overflow:hidden;background:transparent"></div>';
   const sky = $("#sky", el);
@@ -670,7 +670,7 @@ HK.screens.g_speak = (el, p) => {
     };
     const doorArt = '<div class="door-frame" aria-hidden="true"><div class="door-light">'.concat(icon("star", 34), '</div><div class="door-leaf"><i class="knob"></i><span class="door-lock">').concat(icon("lock", 22), "</span></div></div>");
     kit.body.innerHTML = "".concat(doorArt, '<div class="card episode-door"><span class="chip-tag">Door ').concat(step + 1, " of ").concat(tasks.length, '</span>\n      <div class="episode-kicker">').concat(icon("lock", 28), " ").concat(esc(kit.episode.topic), "</div>\n      <p>").concat(esc(item.context || ""), "</p><h2>").concat(esc(item.text), '</h2>\n      <button class="btn small ghost" id="hear">Listen to clue</button>\n      ').concat(item.format === "writing" ? EpisodePlay.draftForm("Read your sentence aloud before opening this door.") : '<div class="skill-choices">'.concat(choices.map((choice, i) => '<button class="btn ghost word-opt" data-k="'.concat(i, '">').concat(esc(choice), "</button>")).join(""), "</div>\n        ").concat(canListen ? '<button class="btn small" id="mic">Say the answer</button>' : "", '<p id="heard" aria-live="polite"></p>'), "</div>");
-    $("#hear", el).onclick = () => speak([item.context, item.text].filter(Boolean).join(" "));
+    $("#hear", el).onclick = () => speak(item.say || [item.context, item.text].filter(Boolean).join(" "));
     if (item.format === "writing") return EpisodePlay.draft(kit.body, advance);
     const feedback = $("#heard", el);
     $$(".word-opt", el).forEach((btn) => btn.onclick = () => {

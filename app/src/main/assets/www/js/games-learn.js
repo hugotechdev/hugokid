@@ -10,7 +10,7 @@ HK.screens.g_balloons = (el, p) => {
   const makeQ = () => {
     const item = kit.episode.items[i];
     const dots = kit.level===1 ? Number(item.answer) : 0;
-    return {text:item.text,ans:Number(item.answer),dots,say:dots?'Count the stars. How many are there?':item.text};
+    return {text:item.text,ans:Number(item.answer),dots,say:dots?'Count the stars. How many are there?':item.say||item.text};
   };
 
   kit.body.innerHTML = `<div class="g-progress" id="pr"></div><div class="g-q" id="q"></div><div id="sky" style="flex:1;position:relative;overflow:hidden;background:transparent"></div>`;
@@ -501,7 +501,7 @@ HK.screens.g_speak = (el, p) => {
       ${item.format==='writing'?EpisodePlay.draftForm('Read your sentence aloud before opening this door.'):
         `<div class="skill-choices">${choices.map((choice,i)=>`<button class="btn ghost word-opt" data-k="${i}">${esc(choice)}</button>`).join('')}</div>
         ${canListen?'<button class="btn small" id="mic">Say the answer</button>':''}<p id="heard" aria-live="polite"></p>`}</div>`;
-    $('#hear',el).onclick=()=>speak([item.context,item.text].filter(Boolean).join(' '));
+    $('#hear',el).onclick=()=>speak(item.say||[item.context,item.text].filter(Boolean).join(' '));
     if (item.format==='writing') return EpisodePlay.draft(kit.body,advance);
     const feedback=$('#heard',el);
     $$('.word-opt',el).forEach(btn=>btn.onclick=()=>{

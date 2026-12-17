@@ -14,7 +14,7 @@ const EpisodePlay = {
     /* Show the real photo or drawing when every answer has one. */
     if (!pictures && choices.length <= 4 && choices.every(label => label.length <= 14 && hasPic(label))) pictures = true;
     return {
-      text:line, say:line, explanation:item.explanation, notr:true, cols:pictures ? Math.min(3, choices.length) : 1,
+      text:line, say:item.say||line, explanation:item.explanation, notr:true, cols:pictures ? Math.min(3, choices.length) : 1,
       opts:choices.map(label=>({label,ok:label===item.answer,...(pictures ? {html:pic(label,68)+picCap(label)} : {})})),
     };
   },
@@ -52,7 +52,7 @@ const EpisodePlay = {
     const leave=()=>{ panel.remove(); kit.body.inert=false; if (opts.onLeave) opts.onLeave(); else HK.leave(); };
     panel.onGameBack=leave;
     $('[data-episode-exit]',panel).onclick=leave;
-    const spoken=[item.context,item.text].filter(Boolean).join(' ');
+    const spoken=item.say||[item.context,item.text].filter(Boolean).join(' ');
     $('[data-episode-listen]',panel).onclick=()=>speak(spoken);
     if (kit.episode.early) setTimeout(()=>{ if (panel.isConnected) speak(spoken); },300);
     let answered=false, independent=true;
@@ -75,7 +75,7 @@ const EpisodePlay = {
       btn.disabled=true; Sfx.bad(); FX.shake(btn);
       /* Two wrong answers on a maths question: Nuru shows how to work it out. */
       if (wrongs===2 && kit.episode.domain==='Mathematics' && typeof MathHelp!=='undefined') {
-        const steps=MathHelp.explain([item.context,item.text].filter(Boolean).join(' '),item.answer,early?'early':MathHelp.tier(kit.child),item.choices);
+        const steps=MathHelp.explain(item.say||[item.context,item.text].filter(Boolean).join(' '),item.answer,early?'early':MathHelp.tier(kit.child),item.choices);
         if (steps) MathHelp.show($('.modal',panel),steps);
       }
       if (early) speak('Try again');

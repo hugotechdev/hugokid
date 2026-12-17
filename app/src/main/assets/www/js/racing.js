@@ -280,7 +280,7 @@ HK.screens.racePlay = (el, p) => {
     const item=episode.items[S.answered];
     const dots=level===1 ? item.context : '';
     const q={
-      q:[dots,item.text].filter(Boolean).join(' '), say:item.text,
+      q:[dots,item.text].filter(Boolean).join(' '), say:item.say||item.text,
       opts:shuffle(item.choices.slice()).map(label=>({label,color:'#fff',ok:label===item.answer})),
     };
     S.gate = { y: -140, q, done: false, visibleFrom: 0 };

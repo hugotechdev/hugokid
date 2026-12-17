@@ -29,7 +29,7 @@ const EpisodePlay = {
     if (!pictures && choices.length <= 4 && choices.every((label) => label.length <= 14 && hasPic(label))) pictures = true;
     return {
       text: line,
-      say: line,
+      say: item.say || line,
       explanation: item.explanation,
       notr: true,
       cols: pictures ? Math.min(3, choices.length) : 1,
@@ -67,7 +67,7 @@ const EpisodePlay = {
     };
     panel.onGameBack = leave;
     $("[data-episode-exit]", panel).onclick = leave;
-    const spoken = [item.context, item.text].filter(Boolean).join(" ");
+    const spoken = item.say || [item.context, item.text].filter(Boolean).join(" ");
     $("[data-episode-listen]", panel).onclick = () => speak(spoken);
     if (kit.episode.early) setTimeout(() => {
       if (panel.isConnected) speak(spoken);
@@ -96,7 +96,7 @@ const EpisodePlay = {
       Sfx.bad();
       FX.shake(btn);
       if (wrongs === 2 && kit.episode.domain === "Mathematics" && typeof MathHelp !== "undefined") {
-        const steps = MathHelp.explain([item.context, item.text].filter(Boolean).join(" "), item.answer, early ? "early" : MathHelp.tier(kit.child), item.choices);
+        const steps = MathHelp.explain(item.say || [item.context, item.text].filter(Boolean).join(" "), item.answer, early ? "early" : MathHelp.tier(kit.child), item.choices);
         if (steps) MathHelp.show($(".modal", panel), steps);
       }
       if (early) speak("Try again");

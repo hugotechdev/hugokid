@@ -20,9 +20,41 @@ const GK = {
     if (!picked.length) return episode;
     const items = episode.items.map((item, k) => {
       const q = picked[k % picked.length];
-      return { id: item.id, text: q.text, context: '', choices: q.choices.slice(0, 3), answer: q.answer, format: 'choice' };
+      /* The screen shows a few words; Nuru reads the whole question aloud. */
+      return { id: item.id, text: GK.shortText(q.text), say: q.text, context: '', choices: q.choices.slice(0, 3), answer: q.answer, format: 'choice' };
     });
     return { ...episode, items, early: true, topic: 'Listen and choose', objective: 'Listen to Nuru and tap the right picture' };
+  },
+  /* A pre-reader's question in as few words as possible: digits instead of number words,
+     a short sum for number stories, and only the question itself for everything else. */
+  shortText(text) {
+    const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+    const src = String(text || '').trim();
+    const t = src
+      .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, (w, _, at, all) =>
+        /\b(which|the other|no|this|that|each|in) $/i.test(all.slice(Math.max(0, at - 10), at)) ? w : String(W.indexOf(w.toLowerCase())))
+      /* The answer pictures already show the choices, so a list after a colon is dropped. */
+      .replace(/^([^:]{6,}):\s[^:]*\bor\b[^:]*\?$/, '$1?');
+    if (t.length <= 34) return t;
+    const low = t.toLowerCase(), n = (low.match(/\b\d+\b/g) || []).map(Number);
+    const noun = (low.match(/how many ([a-z]+)/) || [])[1];
+    const what = noun && !['are', 'is', 'do', 'did', 'does'].includes(noun) ? ' ' + noun : '';
+    if (n.length >= 2) {
+      const [a, b] = n;
+      if (/legs|wheels|ears|eyes/.test(low) && /how many .* do \d+/.test(low)) return `${b} ${(low.match(/do \d+ ([a-z]+)/) || [])[1] || ''}. How many${what}?`;
+      const named = [...low.matchAll(/\b\d+ ([a-z]+)/g)].map(m => m[1]);
+      const after = k => named[k] || '';
+      if (/share .* between|each friend|each get/.test(low)) return `${a} ${after(0)}, ${b} ${after(1)}. Each gets?`;
+      if (/put \d+ .* in each bag\. there are \d+/.test(low)) return `${b} bags, ${a} in each`;
+      if (/each (plate|hand|bag|child|basket)|each need|in each/.test(low)) return `${a} ${after(0)}, ${b} each`;
+      if (/take away|fell out|gave|eats|ate|left|still/.test(low)) return `${a} − ${b} = ?`;
+      if (/more|in all|the other|then/.test(low) && /how many/.test(low)) return `${a} + ${b} = ?`;
+    }
+    if (/^which is the (biggest|smallest|tallest|shortest|longest|heaviest|lightest|fastest|slowest|oldest|youngest)\b/i.test(t)) return t.replace(/^(which is the \w+).*/i, '$1?');
+    const plain = t.replace(/ in (Tanzania’s \w+|Tanzania|the Serengeti herds|the morning)\b/g, '');
+    const parts = plain.split(/(?<=[.?!])\s+/).filter(Boolean);
+    const ask = parts.length > 1 ? parts[parts.length - 1] : plain;
+    return ask.replace(/\s+(altogether|in all|now)\?$/i, '?');
   },
   seenGame(child) {
     try { return JSON.parse(localStorage.getItem('hk-gq-' + child.id) || '{}'); } catch { return {}; }

@@ -327,7 +327,7 @@ HK.screens.g_jungle = (el, { level } = {}) => {
     state.items = jungleTrail(group, kit.level, state.leg, length);
     const item=kit.episode.items[state.leg];
     const line=[item.context,item.text].filter(Boolean).join(' ');
-    state.question={...item,text:line,say:line,hint:item.explanation || 'Read the clue carefully.',values:item.choices?shuffle(item.choices.slice()):[]};
+    state.question={...item,text:line,say:item.say||line,hint:item.explanation || 'Read the clue carefully.',values:item.choices?shuffle(item.choices.slice()):[]};
     kit.hint = 'Swipe sideways to dodge, or press Jump. Read the clue at the next fork.';
     $('b', status).textContent = region.name;
     $('span', status).textContent = 'Trail ' + (state.leg + 1) + ' of ' + legs;
