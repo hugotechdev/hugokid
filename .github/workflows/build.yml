@@ -1,1 +1,124 @@
+name: Build HUGO KID APK
 
+# Kila push kwenda main: majaribio -> APK -> kusaini -> kukagua -> kuweka kwenye tovuti -> kuhakiki tovuti.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: 1. Tests
+        run: npm test
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+
+      - name: 2. Build the app (unsigned)
+        run: |
+          gradle clean assembleRelease assembleDebug --no-daemon
+          ls -l app/build/outputs/apk/release/ app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/debug/app-debug.apk HUGO-KID-debug-majaribio.apk
+
+      # Nakala ya debug kwa majaribio tu (haiendi kwenye tovuti): ikikubali simu na release ikigoma, tatizo ni kusaini.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HUGO-KID-DEBUG-majaribio
+          path: HUGO-KID-debug-majaribio.apk
+          if-no-files-found: error
+
+      # Siri tatu kwenye Settings -> Secrets and variables -> Actions:
+      # HK_SIGN_KEYSTORE (maandishi marefu ya base64), HK_SIGN_PASSWORD, HK_SIGN_ALIAS
+      - name: 3. Align and sign (v1 + v2 + v3)
+        env:
+          HK_SIGN_KEYSTORE: ${{ secrets.HK_SIGN_KEYSTORE }}
+          HK_SIGN_PASSWORD: ${{ secrets.HK_SIGN_PASSWORD }}
+          HK_SIGN_ALIAS: ${{ secrets.HK_SIGN_ALIAS }}
+        run: |
+          if [ -z "$HK_SIGN_KEYSTORE" ] || [ -z "$HK_SIGN_PASSWORD" ] || [ -z "$HK_SIGN_ALIAS" ]; then
+            echo "::error::Weka siri HK_SIGN_KEYSTORE, HK_SIGN_PASSWORD na HK_SIGN_ALIAS kwenye GitHub (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          KS="$RUNNER_TEMP/release.p12"
+          printf '%s' "$HK_SIGN_KEYSTORE" | tr -d ' \r\n' | base64 -d > "$KS"
+          "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$KS" --ks-type PKCS12 --ks-pass env:HK_SIGN_PASSWORD \
+            --ks-key-alias "$HK_SIGN_ALIAS" --key-pass env:HK_SIGN_PASSWORD \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out HUGO-KID.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$KS" "$RUNNER_TEMP/aligned.apk"
+
+      - name: 4. Check the APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ls -l HUGO-KID.apk
+          "$BT/zipalign" -c -p 4 HUGO-KID.apk && echo "zipalign OK"
+          "$BT/apksigner" verify --min-sdk-version 24 --verbose HUGO-KID.apk | grep -E "^Verifies|Verified using v[123] "
+          "$BT/apksigner" verify --min-sdk-version 24 HUGO-KID.apk
+          "$BT/aapt2" dump badging HUGO-KID.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|launchable)"
+          sha256sum HUGO-KID.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HUGO-KID-APK
+          path: HUGO-KID.apk
+          if-no-files-found: error
+
+      - name: 5. Publish to kid.hugotech.co.tz
+        env:
+          HK_DEPLOY_TOKEN: ${{ secrets.HK_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$HK_DEPLOY_TOKEN" ]; then
+            echo "::warning::HK_DEPLOY_TOKEN haijawekwa: APK iko kwenye Artifacts tu, haijawekwa kwenye tovuti."
+            exit 0
+          fi
+          code=$(awk '$1 == "versionCode" { print $2 }' app/build.gradle)
+          version=$(awk -F '"' '/^[[:space:]]*versionName[[:space:]]/ { print $2 }' app/build.gradle)
+          curl --proto '=https' --fail-with-body --silent --show-error \
+            --connect-timeout 10 --max-time 120 --retry 5 --retry-delay 10 --retry-connrefused \
+            --header "Authorization: Bearer $HK_DEPLOY_TOKEN" \
+            --header "X-Version-Code: $code" \
+            --header "X-Version-Name: $version" \
+            --header 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @HUGO-KID.apk \
+            --output publish.json \
+            'https://kid.hugotech.co.tz/api/ci/android-release'
+          node -e '
+            const [code, name, sum] = process.argv.slice(1);
+            const r = JSON.parse(require("node:fs").readFileSync("publish.json", "utf8"));
+            if (!r.available || r.versionCode !== Number(code) || r.versionName !== name || r.sha256 !== sum) throw new Error("The server did not confirm this release.");
+            console.log("Published HUGO KID " + name + " (" + code + ").");
+          ' "$code" "$version" "$(sha256sum HUGO-KID.apk | cut -d ' ' -f 1)"
+
+      - name: 6. Download from the website and compare
+        env:
+          HK_DEPLOY_TOKEN: ${{ secrets.HK_DEPLOY_TOKEN }}
+        run: |
+          [ -n "$HK_DEPLOY_TOKEN" ] || exit 0
+          want=$(sha256sum HUGO-KID.apk | cut -d ' ' -f 1)
+          curl -sS --retry 3 -o site.apk https://kid.hugotech.co.tz/download/HUGO-KID.apk
+          got=$(sha256sum site.apk | cut -d ' ' -f 1)
+          echo "Website: $(stat -c %s site.apk) bytes"
+          [ "$got" = "$want" ] || { echo "::error::The website gives a different file than this build."; exit 1; }
+          echo "Website file matches this build."
