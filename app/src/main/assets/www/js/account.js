@@ -14,17 +14,33 @@ function routeByRole() {
 
 HK.screens.welcome = (el) => {
   el.classList.add('welcome');
-  el.innerHTML = `<div class="center-col">
-    <div class="hk-logo" aria-label="HUGO KID">
-      <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
-      <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
-    </div>
-    <div class="actions">
-      <button class="btn block blue" id="parent">Create a parent account</button>
-      <button class="btn block navy" id="school">School or teacher</button>
-      <button class="link-btn" id="login"><b>Sign in</b></button>
-      ${IS_WEB ? '<a class="btn block ghost" href="/download">Download APK</a>' : ''}
-    </div>
+  el.innerHTML = `<div class="center-col welcome-wrap">
+    <section class="w-intro" aria-label="About HUGO KID">
+      <h1 class="w-title">Fun games that build your child's <span class="w-mark">skills</span></h1>
+      <p class="w-lead">Racing, football and flying games, lessons by class, homework help and Nuru, a friendly helper. For children from Pre-school to Standard 7.</p>
+      <div class="w-stage" aria-hidden="true">
+        <div class="w-phone"><img src="img/app-home9.webp" alt=""></div>
+        <img class="w-m1" src="img/safari/twiga.webp" alt="">
+        <img class="w-m2" src="img/safari/simba.webp" alt="">
+        <img class="w-m3" src="img/safari/nuru.webp" alt="">
+      </div>
+    </section>
+    <section class="w-card">
+      <div class="hk-logo" aria-label="HUGO KID">
+        <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
+        <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
+      </div>
+      <p class="w-mobile-lead">Fun games, lessons and homework that build your child's skills.</p>
+      <div class="actions">
+        <button class="btn block blue" id="parent">${icon('users', 20)} Create a parent account</button>
+        <button class="btn block navy" id="school">${icon('build', 20)} School or teacher</button>
+        <button class="link-btn" id="login">Already have an account? <b>Sign in</b></button>
+        ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>
+        <p class="w-devices">Android · iPhone · Smart TV · Computer</p>` : ''}
+      </div>
+      <p class="w-trust">No adverts. Progress is kept on every device.</p>
+      ${IS_WEB ? '<a class="w-about" href="/kids-games">About HUGO KID</a>' : ''}
+    </section>
   </div>`;
   $('#parent', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'parent', tab: 'register' }); };
   $('#school', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'school', tab: 'register' }); };
@@ -286,6 +302,36 @@ function bindLockedDeviceControls(el) {
 
 /* Admin anawasha uthibitisho wa hatua mbili (MFA) mwenyewe mara ya kwanza */
 /* Signs in after the password was accepted, for any account that asked for a code. */
+/* Passkeys: sign in with the fingerprint, face or screen lock of this device (administrator only, in a browser). */
+const Passkey = {
+  b64: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  bytes: text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)),
+  supported: () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && !/appassets\.androidplatform\.net/.test(location.host)),
+  async signIn() {
+    const o = await Net.post('/api/login/passkey/options', {});
+    const cred = await navigator.credentials.get({ publicKey: { challenge: Passkey.bytes(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: 'required', allowCredentials: [] } });
+    if (!cred) throw new Error('No passkey was chosen.');
+    const r = cred.response;
+    return Net.post('/api/login/passkey', { id: Passkey.b64(cred.rawId), clientDataJSON: Passkey.b64(r.clientDataJSON), authenticatorData: Passkey.b64(r.authenticatorData), signature: Passkey.b64(r.signature), userHandle: r.userHandle ? Passkey.b64(r.userHandle) : '' });
+  },
+  async add(label) {
+    const o = await Net.post('/api/admin/passkeys/options', {});
+    const cred = await navigator.credentials.create({ publicKey: {
+      ...o, challenge: Passkey.bytes(o.challenge), user: { ...o.user, id: Passkey.bytes(o.user.id) },
+      excludeCredentials: o.excludeCredentials.map(c => ({ ...c, id: Passkey.bytes(c.id) })),
+    } });
+    if (!cred) throw new Error('No passkey was created.');
+    const r = cred.response;
+    if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKey()) throw new Error('This browser cannot add passkeys. Use an up-to-date Chrome, Edge or Safari.');
+    return Net.post('/api/admin/passkeys', { id: Passkey.b64(cred.rawId), clientDataJSON: Passkey.b64(r.clientDataJSON), authenticatorData: Passkey.b64(r.getAuthenticatorData()), publicKey: Passkey.b64(r.getPublicKey()), algorithm: r.getPublicKeyAlgorithm(), label });
+  },
+  message(e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return 'The passkey was cancelled or timed out.';
+    if (e && e.name === 'InvalidStateError') return 'This device already has a passkey for HUGO KID.';
+    return (e && e.message) || 'The passkey did not work.';
+  },
+};
+
 async function finishSignIn(r) {
   if (r.mfa_setup) return HK.go('mfaSetup', { setup: r.setup, key: r.key, account: r.account });
   Net.acceptSession(r.token, r.user);
@@ -303,6 +349,8 @@ HK.screens.adminLogin = el => {
         <label class="label" for="admin-email">Email</label><input class="field" id="admin-email" type="email" autocomplete="username" maxlength="254">
         <label class="label" for="admin-pass">Password</label><input class="field" id="admin-pass" type="password" autocomplete="current-password" maxlength="128">
         <button class="btn block navy" id="admin-go" style="margin-top:18px">${icon('key', 20)} Continue</button>
+        ${Passkey.supported() ? `<div class="or-line"><span>or</span></div>
+        <button class="btn block ghost" id="admin-passkey">${icon('fingerprint', 20)} Sign in with a passkey</button>` : ''}
         <p class="muted" style="margin-top:12px">Parents, schools and teachers sign in from the main page.</p>
       </div></div>`;
   const go = async () => {
@@ -316,6 +364,15 @@ HK.screens.adminLogin = el => {
     } catch (e) { toast(e.message); button.disabled = false; }
   };
   $('#admin-go', el).onclick = go;
+  const passkeyButton = $('#admin-passkey', el);
+  if (passkeyButton) passkeyButton.onclick = async () => {
+    passkeyButton.disabled = true;
+    try {
+      const r = await Passkey.signIn();
+      if (!el.isConnected) return;
+      await finishSignIn(r);
+    } catch (e) { toast(Passkey.message(e)); passkeyButton.disabled = false; }
+  };
   $('#admin-pass', el).onkeydown = e => { if (e.key === 'Enter') go(); };
   $('#admin-email', el).focus();
 };

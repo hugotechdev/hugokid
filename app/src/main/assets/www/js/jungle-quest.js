@@ -404,7 +404,7 @@ HK.screens.g_jungle = (el, { level } = {}) => {
         <button type="button" class="icon-btn" aria-label="Repeat question">${icon('volume', 22)}</button></div>
       <p class="jungle-feedback" aria-live="polite">Choose the correct path to stay ahead.</p>
       <div class="jungle-paths notr">${q.values.map((value, index) =>
-        `<button type="button" data-path="${index}" class="${kit.episode.early && hasPic(value) ? 'with-pic' : ''}" aria-label="${['Left', 'Middle', 'Right'][index]} path, ${esc(value)}">${kit.episode.early && hasPic(value) ? pic(value, 54) : ''}<span>${esc(value)}</span></button>`).join('')}</div>`;
+        `<button type="button" data-path="${index}" class="${kit.episode.early && hasPic(value) ? 'with-pic' : ''}" aria-label="${['Left', 'Middle', 'Right'][index]} path, ${esc(value)}">${kit.episode.early && hasPic(value) ? pic(value, 54) + picCap(value) : `<span>${esc(value)}</span>`}</button>`).join('')}</div>`;
     fork.hidden = false;
     $('.jungle-clue button', fork).onclick = () => { if (!kit.paused) speak(q.say); };
     $$('.jungle-paths button', fork).forEach((button, index) => {

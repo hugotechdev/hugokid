@@ -471,10 +471,10 @@ async function main() {
       const solveStop=(item)=>{
         const overlay=practiceScreen.querySelector('.episode-stop');
         assert(overlay && overlay.textContent.includes(item.text),'Actual in-game station uses the episode item');
-        const wrong=[...overlay.querySelectorAll('[data-episode-choice]')].find(button=>button.textContent!==item.answer);
+        const wrong=[...overlay.querySelectorAll('[data-episode-choice]')].find(button=>(button.dataset.label||button.getAttribute('aria-label')||button.textContent)!==item.answer);
         wrong.click();
         assert(wrong.disabled,'Wrong choice leaves station open');
-        [...overlay.querySelectorAll('[data-episode-choice]')].find(button=>button.textContent===item.answer).click();
+        [...overlay.querySelectorAll('[data-episode-choice]')].find(button=>(button.dataset.label||button.getAttribute('aria-label')||button.textContent)===item.answer).click();
       };
       solveStop(fixtureKit.episode.items[0]);
       await next;

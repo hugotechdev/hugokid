@@ -114,6 +114,7 @@ class GuardService : Service() {
         if (System.currentTimeMillis() < LearningMode.pauseUntil(this)) return
         if (fg == packageName || fg in safePackages || fg == keyboardPackage()) return
 
+        if (fg in LearningMode.taskApps(this) && !LearningMode.restrictedApp(this, fg)) return
         val allowed = LearningMode.allowed(this)
         if (allowed.has(fg) && !LearningMode.restrictedApp(this, fg)) {
             val limitMin = allowed.optInt(fg, 0)

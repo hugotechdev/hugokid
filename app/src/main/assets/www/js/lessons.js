@@ -12,6 +12,7 @@ HK.screens.lessons = (el) => {
       <div class="lesson-list">
         ${row('curriculum', 'Learning paths', 'Practise skills and unlock new challenges', 'nuru', 'teal')}
         ${studioAllowed(c) ? row('aiStudio', 'AI Studio', 'Create stories, games, pictures and videos', 'nuru', 'violet') : ''}
+        ${row('appBuilder', 'App Builder', 'Build apps and games for your school level', 'nuru', 'blue')}
         ${row('swahiliLesson', 'Kiswahili', 'Everyday words', 'twiga', 'sun')}
         ${row('langCats', 'English vocabulary', 'Word cards', 'pundamilia', 'blue', '{"lang":"en"}')}
         ${row('mathLesson', 'Maths quiz', 'Number practice', 'tembo', 'coral')}

@@ -64,6 +64,7 @@ HK.screens.aiStudio = (el) => {
       <div class="section-title">Start here</div>
       <button class="item" data-lesson="1"><div class="i-ic" style="background:var(--navy)">${icon('robot', 26)}</div>
         <div class="grow"><div class="i-title">What is AI?</div><div class="i-sub">A short lesson and 5 questions</div></div>${icon('chevR', 22)}</button>
+      ${studioAllowed(c) ? `<button class="item" id="open-app-builder"><div class="i-ic" style="background:var(--blue)">${icon('game', 26)}</div><div class="grow"><div class="i-title">App Builder</div><div class="i-sub">Read code and build apps and games</div></div>${icon('chevR', 22)}</button>` : ''}
       <div class="section-title">Miradi</div>
       ${PROJECTS.map(p => `<button class="item" data-p="${p.id}"><div class="i-ic" style="background:${p.color}">${icon(p.icon, 26)}</div>
         <div class="grow"><div class="i-title">${p.name}</div><div class="i-sub">${p.sub}</div></div>${icon('chevR', 22)}</button>`).join('')}
@@ -73,6 +74,8 @@ HK.screens.aiStudio = (el) => {
     </div>`;
   $('#bk', el).onclick = () => HK.back();
   $('[data-lesson]', el).onclick = () => HK.go('cardLesson', { key: 'ai' });
+  const appBuilder = $('#open-app-builder', el);
+  if (appBuilder) appBuilder.onclick = () => HK.go('appBuilder');
   $$('[data-p]', el).forEach(b => b.onclick = () => {
     if (!AI.ready()) return modal(el, { iconName: 'nuru', title: "Ask your parent", text: "AI Studio needs a parent to set up AI in Settings.", buttons: [{ label: 'Sawa' }] });
     HK.go('proj_' + b.dataset.p);

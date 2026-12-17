@@ -20,6 +20,16 @@ route('POST', '/api/children', (u, b) => {
   return childOut(q.get('SELECT * FROM children WHERE id = ?', Number(id)));
 });
 
+/* A parent removes a child profile from the family. A child who is also on a school's register stays with the school. */
+route('DELETE', '/api/children/:id', (u, b, req, p) => {
+  role(u, 'parent');
+  const ch = q.get('SELECT * FROM children WHERE id = ? AND parent_id = ?', +p.id, u.id);
+  if (!ch) fail(404, 'Child profile not found.');
+  if (ch.school_id) q.run('UPDATE children SET parent_id = NULL, progress = NULL, local_id = NULL WHERE id = ?', ch.id);
+  else q.run('DELETE FROM children WHERE id = ?', ch.id);
+  return { ok: true };
+});
+
 route('POST', '/api/children/link', (u, b, req) => {
   role(u, 'parent');
   /* School codes are 6 characters, so guessing is limited: 10 wrong codes per account and per network each hour. */

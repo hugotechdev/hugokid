@@ -2,6 +2,8 @@
 const { q } = require('./db');
 const A = require('./auth');
 const hub = require('./hub');
+const mail = require('./mailer');
+const schoolAdmins = id => q.all("SELECT * FROM users WHERE school_id=? AND role='school_admin'", id);
 const { checkRegistration } = require('./routes-registration');
 const { route, fail, need, J, now, role, classFor, childFor, className, childOut, hwOut, uniqueLinkCode, LEVELS, TERMS_VERSION } = require('./router');
 
@@ -14,6 +16,7 @@ route('GET', '/api/admin/stats', u => {
     children: q.get('SELECT count(*) n FROM children').n,
     homework: q.get('SELECT count(*) n FROM homework').n,
     submissions: q.get('SELECT count(*) n FROM submissions').n,
+    storage: require('./db').storageStatus(),
     list: q.all('SELECT id, name, type, region, district, phone, status, created FROM schools ORDER BY created DESC LIMIT 200').map(s => ({
       ...s, registration_pending: !!q.get("SELECT 1 FROM customer_registrations r JOIN users u ON u.id=r.user_id WHERE u.school_id=? AND u.role='school_admin' AND r.completed IS NULL", s.id), students: q.get('SELECT count(*) n FROM children WHERE school_id = ?', s.id).n,
     })),
@@ -23,8 +26,10 @@ route('POST', '/api/admin/schools/:id/status', (u, b, req, p) => {
   role(u, 'superadmin');
   if (!['blocked','active'].includes(b.status)) fail(400, 'Choose an access status.');
   if (b.status === 'active') checkRegistration(null, +p.id);
+  const before = q.get('SELECT status FROM schools WHERE id = ?', +p.id)?.status;
   if (!q.run('UPDATE schools SET status = ? WHERE id = ?', b.status, +p.id).changes) fail(404, 'School not found.');
   if (b.status === 'blocked') q.all('SELECT id FROM users WHERE school_id=?', +p.id).forEach(user => hub.closeUser(user.id));
+  if (before !== b.status) { schoolAdmins(+p.id).forEach(user => mail.accountStatus(user, b.status)); mail.kick(); }
   return { ok: true };
 });
 
@@ -33,8 +38,10 @@ route('POST', '/api/admin/parents/:id/status', (u, b, req, p) => {
   if (!['blocked','active'].includes(b.status)) fail(400, 'Choose an access status.');
   const id = +p.id;
   if (b.status === 'active') checkRegistration(id, null);
+  const before = q.get("SELECT * FROM users WHERE id = ? AND role = 'parent'", id);
   if (!q.run("UPDATE users SET access_status = ? WHERE id = ? AND role = 'parent'", b.status, id).changes) fail(404, 'Parent not found.');
   if (b.status === 'blocked') hub.closeUser(id);
+  if (before && before.access_status !== b.status) { mail.accountStatus(before, b.status); mail.kick(); }
   return { ok: true };
 });
 
@@ -107,15 +114,49 @@ route('POST', '/api/admin/customers/action', (u, b) => {
     if (!recipients.length) fail(400, 'No recipients found.');
     q.run('INSERT INTO customer_notices(user_id,body,created) SELECT id,?,? FROM users WHERE id IN (' + recipients.map(() => '?').join(',') + ')', message, now(), ...recipients.map(r => r.id));
     recipients.forEach(r => hub.toUser(r.id, { t: 'customer_notice' }));
+    for (const r of recipients) mail.announcement(q.get('SELECT * FROM users WHERE id=?', r.id), 'Message from HUGO KID', message);
+    mail.kick();
   } else {
     if (b.action === 'active') for (const id of ids) checkRegistration(school ? null : id, school ? id : null);
+    const changed = school ? q.all('SELECT id FROM schools WHERE status<>? AND id IN (' + marks + ')', b.action, ...ids).flatMap(s => schoolAdmins(s.id))
+      : q.all("SELECT * FROM users WHERE role='parent' AND access_status<>? AND id IN (" + marks + ')', b.action, ...ids);
     q.run((school ? 'UPDATE schools SET status=? WHERE' : "UPDATE users SET access_status=? WHERE role='parent' AND") + ' id IN (' + marks + ')', b.action, ...ids);
+    changed.forEach(user => mail.accountStatus(user, b.action)); mail.kick();
     if (b.action === 'blocked') {
       const affected = school ? q.all('SELECT id FROM users WHERE school_id IN (' + marks + ')', ...ids) : recipients;
       affected.forEach(r => hub.closeUser(r.id));
     }
   }
   return { count: ids.length };
+});
+/* Announcement to every customer (for example a new update): shown in the app and sent by email. */
+route('POST', '/api/admin/announce', (u, b) => {
+  role(u, 'superadmin');
+  const audience = ['all', 'parents', 'schools'].includes(b.audience) ? b.audience : fail(400, 'Choose who receives it.');
+  const subject = String(b.subject || '').replace(/[\r\n]+/g, ' ').trim();
+  const message = String(b.message || '').trim();
+  if (!subject || subject.length > 120) fail(400, 'Enter a subject of up to 120 characters.');
+  if (!message || message.length > 4000) fail(400, 'Enter a message of up to 4,000 characters.');
+  const roles = audience === 'all' ? "'parent','school_admin'" : audience === 'parents' ? "'parent'" : "'school_admin'";
+  const people = q.all(`SELECT * FROM users WHERE role IN (${roles})`);
+  if (!people.length) fail(400, 'There are no customers yet.');
+  const at = now();
+  let emailed = 0;
+  for (const person of people) {
+    q.run('INSERT INTO customer_notices(user_id,body,created) VALUES (?,?,?)', person.id, subject + '\n\n' + message, at);
+    hub.toUser(person.id, { t: 'customer_notice' });
+    if (b.email !== false && mail.announcement(person, subject, message)) emailed++;
+  }
+  mail.kick();
+  return { notified: people.length, emailed, email_ready: !!mail.config() };
+});
+route('GET', '/api/admin/email', u => {
+  role(u, 'superadmin');
+  return {
+    ready: !!mail.config(),
+    recent: q.all('SELECT kind, recipient, subject, status, error, created, sent FROM email_outbox ORDER BY id DESC LIMIT 25'),
+    counts: Object.fromEntries(q.all('SELECT status, count(*) n FROM email_outbox GROUP BY status').map(r => [r.status, r.n])),
+  };
 });
 route('GET', '/api/customer/notices', u => {
   role(u, 'parent', 'school_admin');

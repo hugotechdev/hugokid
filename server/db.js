@@ -3,7 +3,12 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+/* Accounts, schools, homework files and the published APK live here. On Railway this must be a Volume:
+   without one, every deploy starts from an empty disk and all accounts are lost. A Volume is used automatically when attached. */
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, '..', 'data');
+if (process.env.RAILWAY_ENVIRONMENT && !(process.env.RAILWAY_VOLUME_MOUNT_PATH && (path.resolve(DATA_DIR) + path.sep).startsWith(path.resolve(process.env.RAILWAY_VOLUME_MOUNT_PATH) + path.sep))) {
+  console.error('WARNING: no Railway Volume is attached to this service. Accounts and uploads will be erased on the next deploy. Add a Volume (mount path /data) to the hugokid service.');
+}
 const FILES_DIR = path.join(DATA_DIR, 'files');
 fs.mkdirSync(FILES_DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'hugokid.db'));
@@ -217,4 +222,13 @@ const q = {
   run: (sql, ...a) => db.prepare(sql).run(...a),
 };
 
-module.exports = { db, q, DATA_DIR, FILES_DIR };
+/* When this database was first created. If this date changes after a deploy, the data was not kept. */
+q.run("INSERT OR IGNORE INTO settings(key, value) VALUES ('db_created', ?)", String(Date.now()));
+function storageStatus() {
+  const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
+  const onRailway = !!process.env.RAILWAY_ENVIRONMENT;
+  const inside = volume && (path.resolve(DATA_DIR) + path.sep).startsWith(path.resolve(volume) + path.sep);
+  return { persistent: !onRailway || !!inside, railway: onRailway, volume: !!volume, since: +(q.get("SELECT value FROM settings WHERE key='db_created'")?.value || 0) };
+}
+
+module.exports = { db, q, DATA_DIR, FILES_DIR, storageStatus };

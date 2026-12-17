@@ -28,9 +28,21 @@ const SchoolSync = {
     const list = await Net.get('/api/children');
     if (Net.token() !== token || Net.accessScreen()) return 0;
     let added = 0;
+    /* Profiles removed on another device leave this one too. An empty list is not trusted for this,
+       so a server problem can never wipe the children kept on the device. */
+    if (list.length) {
+      const live = new Set(list.map(s => s.id));
+      for (const c of Store.children()) {
+        if (c.serverId && !live.has(c.serverId)) { Store.removeChild(c.id); added++; }
+      }
+      if (Store.activeId() && !Store.child(Store.activeId())) Store.setActive(Store.children()[0]?.id || null);
+    }
     for (const s of list) {
       const local = Store.children().find(c => c.serverId === s.id || (s.local_id && c.id === s.local_id));
-      if (local) { local.serverId = s.id; local.school = s.school; local.className = s.class_name; Store.saveChild(local); continue; }
+      if (local) {
+        if (s.name && local.name !== s.name) { local.name = s.name; added++; }
+        local.serverId = s.id; local.school = s.school; local.className = s.class_name; Store.saveChild(local); continue;
+      }
       const pr = s.progress || {};
       const c = Object.assign({ id: s.local_id || uid(), name: s.name, birth: s.birth || '', color: s.color || AVATAR_COLORS[0], religion: 'values', faithOn: true, stars: 0, coins: 0, created: Date.now() },
         Object.fromEntries(PROFILE_KEYS.filter(key=>pr.profile?.[key]!==undefined).map(key=>[key,pr.profile[key]])),

@@ -15,7 +15,7 @@ const EpisodePlay = {
     if (!pictures && choices.length <= 4 && choices.every(label => label.length <= 14 && hasPic(label))) pictures = true;
     return {
       text:line, say:line, explanation:item.explanation, notr:true, cols:pictures ? Math.min(3, choices.length) : 1,
-      opts:choices.map(label=>({label,ok:label===item.answer,...(pictures ? {html:pic(label,68)+'<span>'+esc(label)+'</span>'} : {})})),
+      opts:choices.map(label=>({label,ok:label===item.answer,...(pictures ? {html:pic(label,68)+picCap(label)} : {})})),
     };
   },
   draft(parent, finish) {
@@ -45,7 +45,7 @@ const EpisodePlay = {
       <p class="notr">${esc(item.context || '')}</p><p class="notr"><strong>${esc(item.text)}</strong></p>`}
       <button class="btn small ghost" data-episode-listen>${icon('volume',18)} Listen</button>
       ${item.format==='writing' ? this.draftForm('Check that the draft fits the prompt. It stays in this activity.') :
-        `<div class="skill-choices notr ${kit.episode.early && item.choices.every(label=>hasPic(label)) ? 'pic-choices' : ''}">${shuffle(item.choices.slice()).map((label,index)=>`<button class="btn ghost" data-episode-choice="${index}" data-label="${esc(label)}">${kit.episode.early && hasPic(label) ? pic(label,72)+'<span>'+esc(label)+'</span>' : esc(label)}</button>`).join('')}</div><p data-episode-feedback aria-live="polite"></p>`}
+        `<div class="skill-choices notr ${kit.episode.early && item.choices.every(label=>hasPic(label)) ? 'pic-choices' : ''}">${shuffle(item.choices.slice()).map((label,index)=>`<button class="btn ghost" data-episode-choice="${index}" data-label="${esc(label)}" aria-label="${esc(label)}">${kit.episode.early && hasPic(label) ? pic(label,72)+picCap(label) : esc(label)}</button>`).join('')}</div><p data-episode-feedback aria-live="polite"></p>`}
       <button class="btn small ghost" data-episode-exit>Leave episode</button></div>`;
     root.appendChild(panel);
     kit.body.inert=true;

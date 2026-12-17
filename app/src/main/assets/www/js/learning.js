@@ -33,6 +33,7 @@ HK.nativeRoute = (route, app) => {
 };
 HK.onResume = () => {
   checkConnectedAccess();
+  if (window.AppUpdate) AppUpdate.check();
   if (HK.stack[HK.stack.length - 1]?.name === 'learningMode') HK.render();
 };
 
@@ -49,7 +50,7 @@ HK.screens.learningMode = (el) => {
   const step = (ok, title, sub, id) => `<div class="item" style="cursor:default">
       <div class="i-ic" style="background:${ok ? 'var(--teal)' : 'var(--line)'};color:${ok ? '#fff' : 'var(--muted)'}">${icon(ok ? 'check' : 'lock', 24)}</div>
       <div class="grow"><div class="i-title" style="font-size:15px">${title}</div><div class="i-sub">${sub}</div></div>
-      ${ok ? '<span class="chip-tag teal">✓ Allowed</span>' : id === 'p3' && !st.on ? '<span class="chip-tag">Set up later</span>' : `<button class="btn small blue" id="${id}">Ruhusu</button>`}</div>`;
+      ${ok ? '<span class="chip-tag teal">Allowed</span>' : id === 'p3' && !st.on ? '<span class="chip-tag">Set up later</span>' : `<button class="btn small blue" id="${id}">Ruhusu</button>`}</div>`;
   const ready = st.usageAccess && st.overlay;
 
   el.innerHTML = `
@@ -69,6 +70,7 @@ HK.screens.learningMode = (el) => {
       ${step(st.overlay, "2. Display over other apps", "Return to HUGO KID when time runs out", 'p2')}
       ${step(st.home, '3. HUGO KID iwe Home', st.on ? "Choose HUGO KID as the Home app" : "Turn on Learning Mode first", 'p3')}
       ${step(st.admin, '4. App removal protection', st.managed ? 'Protected while Learning Mode is on' : 'Enable device administrator protection', 'p4')}
+      ${step(st.battery !== false, '5. Keep protection running', 'Stop the phone from switching off protection to save battery', 'p5')}
 
       <div class="section-title">Programu anazoruhusiwa</div>
       <p class="muted" style="font-weight:700;font-size:13px;margin:0 2px 10px">Tap an app to allow it, then choose its daily time.</p>
@@ -99,6 +101,7 @@ HK.screens.learningMode = (el) => {
   bind('p2', () => HugoNative.openOverlay());
   bind('p3', () => { if (st.on) HugoNative.openHomeSettings(); else toast("Turn on Learning Mode first"); });
   bind('p4', () => HugoNative.requestAdmin());
+  bind('p5', () => HugoNative.openBatterySettings && HugoNative.openBatterySettings());
   $$('#apps .item', el).forEach(row => {
     const pkg = row.dataset.pkg;
     $('[data-tog]', row).onclick = () => { if (pkg in allowed) delete allowed[pkg]; else allowed[pkg] = 30; save(); HK.render(); };

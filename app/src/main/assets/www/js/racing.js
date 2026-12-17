@@ -395,7 +395,11 @@ HK.screens.racePlay = (el, p) => {
           const size = Math.min(56, w - 16);
           if (FX.ready(picture)) ctx.drawImage(picture, x + (w - size) / 2, g.y - 58, size, size);
           ctx.fillStyle = '#0D2461'; ctx.font = '800 15px Outfit, Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(o.label, x + w / 2, g.y + 18);
+          /* Counting answers show the digit; longer words shrink to fit the gate. */
+          const cap = picCaption(o.label);
+          let fs = 18; ctx.font = `800 ${fs}px Outfit, Roboto, sans-serif`;
+          while (fs > 10 && ctx.measureText(cap).width > w - 10) { fs--; ctx.font = `800 ${fs}px Outfit, Roboto, sans-serif`; }
+          ctx.fillText(cap, x + w / 2, g.y + 18);
           if (g.done && o.ok) { ctx.strokeStyle = '#0FB394'; ctx.lineWidth = 6; rr(ctx, x - 3, g.y - 65, w + 6, 102, 18); ctx.stroke(); }
           return;
         }
@@ -403,7 +407,9 @@ HK.screens.racePlay = (el, p) => {
         ctx.fillStyle = o.color; rr(ctx, x, g.y - 30, w, 60, 16); ctx.fill();
         ctx.strokeStyle = '#0D2461'; ctx.lineWidth = 3; ctx.stroke();
         if (o.label) {
-          ctx.fillStyle = '#0D2461'; ctx.font = '900 30px Outfit, Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#0D2461'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          let fs = 30; ctx.font = `900 ${fs}px Outfit, Roboto, sans-serif`;
+          while (fs > 12 && ctx.measureText(o.label).width > w - 12) { fs--; ctx.font = `900 ${fs}px Outfit, Roboto, sans-serif`; }
           ctx.fillText(o.label, x + w / 2, g.y + 1);
         }
         if (g.done && o.ok) { ctx.strokeStyle = '#0FB394'; ctx.lineWidth = 6; rr(ctx, x - 3, g.y - 33, w + 6, 66, 18); ctx.stroke(); }

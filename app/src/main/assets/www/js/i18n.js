@@ -56,7 +56,7 @@ function _translate(s, depth) {
       if (tr.some((x, i) => x !== bits[i])) return lead + tr.join(sep) + trail;
     }
     /* sentensi kadhaa zilizounganishwa */
-    const parts = core.split(/(?<=[.!?:])\s+/);
+    const parts = core.replace(/([.!?:])\s+/g, '$1\u0000').split('\u0000');
     if (parts.length > 1) {
       const tr = parts.map(x => _translate(x, depth + 1));
       if (tr.some((x, i) => x !== parts[i])) return lead + tr.join(' ') + trail;

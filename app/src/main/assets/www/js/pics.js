@@ -167,3 +167,14 @@ function picLabel(word, size = 48, label = word) {
   const p = pic(word, size);
   return p ? `<span class="pic-label">${p}<span>${esc(label)}</span></span>` : esc(label);
 }
+
+/* Short caption under a picture answer: counting answers show the digit ("Three oranges" shows 3,
+   the picture already shows the oranges); other words stay as they are and wrap to fit the button. */
+function picCaption(label) {
+  const m = /^(one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(String(label));
+  return m ? String(PIC_NUMS[m[1].toLowerCase()]) : String(label);
+}
+function picCap(label) {
+  const text = picCaption(label);
+  return `<span class="pic-cap${text.length <= 2 ? ' pic-num' : ''}" aria-hidden="true">${esc(text)}</span>`;
+}

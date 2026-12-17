@@ -250,7 +250,7 @@ const GK = {
         ${explainAnswer ? '<p class="quiz-feedback" aria-live="polite"></p>' : ''}
         ${render ? render(q) : ''}
         ${q.write ? EpisodePlay.draftForm(q.write) : ''}
-        <div class="g-opts ${q.notr ? 'notr' : ''} ${q.opts.some(o => String(o.label || '').length > 14) ? 'long' : ''} ${(q.cols || cols) > 2 ? 'tight' : ''}" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}">${o.html || esc(o.label)}</button>`).join('')}</div>`;
+        <div class="g-opts ${q.notr ? 'notr' : ''} ${q.opts.some(o => String(o.label || '').length > 14) ? 'long' : ''} ${(q.cols || cols) > 2 ? 'tight' : ''}" style="grid-template-columns:repeat(${q.cols || cols},1fr)">${q.opts.map((o, k) => `<button class="g-opt" data-k="${k}" style="${o.style || ''}"${o.html && o.label ? ` aria-label="${esc(o.label)}"` : ''}>${o.html || esc(o.label)}</button>`).join('')}</div>`;
       const sayButton = $('#say', kit.body);
       if (sayButton) {
         sayButton.onclick = () => speak(q.say);

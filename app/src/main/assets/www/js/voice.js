@@ -46,7 +46,7 @@ function spokenText(text, lang) {
   t = t.replace(/TSh\.?\s?(\d[\d,]*)/gi, (_, n) => money(num(n)));
   t = t.replace(/(\d[\d,]*)\s?\/=/g, (_, n) => money(num(n)));
   t = t.replace(/(\d+)\s?\/\s?(\d+)/g, (_, a, b) => words(+a) + (sw ? ' kati ya ' : ' out of ') + words(+b));
-  t = t.replace(/(?<![\d:])(\d{1,3}(?:,\d{3})+|\d{1,7})(?![\d:])/g, (_, n) => words(num(n)));
+  t = t.replace(/(^|[^\d:])(\d{1,3}(?:,\d{3})+|\d{1,7})(?![\d:])/g, (_, pre, n) => pre + words(num(n)));
   t = t.replace(/\s×\s/g, sw ? ' mara ' : ' times ').replace(/\s\+\s/g, sw ? ' jumlisha ' : ' plus ');
   return t;
 }

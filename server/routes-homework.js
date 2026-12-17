@@ -337,12 +337,12 @@ route('GET', '/api/classes/:id/results', (u, b, req, p) => {
   };
 });
 
-route('POST', '/api/ai/generate', async (u, b) => {
+route('POST', '/api/ai/generate', (u, b) => ai.withOwner(u.role === 'parent' ? u.id : null, async () => {
   role(u, 'school_admin', 'teacher', 'parent');
   if (!ai.ready()) fail(400, 'AI is not set up on the server. Ask the HUGO TECH administrator.');
   if (!ai.reserve('user:'+u.id)) fail(429,'Please try the AI again later.');
   return ai.generate({ task: b.task === 'worksheet' ? 'worksheet' : 'quiz', level: b.level, subject: b.subject, topic: need(b.topic, "Enter a topic"), count: b.count, lang: b.lang || 'Kiswahili' });
-});
+}));
 
 async function assist(scope,b,linked=false) {
   if (!ai.ready()) fail(503,'AI is unavailable. Ask the app administrator to configure it.');
@@ -363,6 +363,6 @@ async function assist(scope,b,linked=false) {
 }
 route('POST','/api/ai/assist',(u,b)=>{
   role(u,'parent','teacher','school_admin');
-  return assist('user:'+u.id,b);
+  return ai.withOwner(u.role==='parent'?u.id:null,()=>assist('user:'+u.id,b));
 });
 module.exports = { assist, classStats, starsOf };

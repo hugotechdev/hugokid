@@ -215,6 +215,43 @@ HK.screens.abc = el => {
 };
 
 /* Placement uses the active learner's saved profile and entirely local question pools. */
+/* Practice ideas for the parent, by topic the child missed in the assessment. */
+const PLACE_TIPS={
+  Colors:'Name the colours of things at home together: a red tomato, a green leaf, a yellow banana.',
+  Shapes:'Look for circles, squares and triangles around the house: plates, windows, a roof.',
+  Counting:'Count real things together every day: spoons, mangoes, shoes, steps to the door.',
+  Letters:'Point to letters on packets, books and signs, and say their names together.',
+  Sounds:'Play “I spy”: say a word like “mango” and ask which sound it starts with.',
+  'Simple vocabulary':'Name fruits, animals and things as you see them, and ask the child to point to them.',
+};
+const PLACE_SUBJECT_TIPS={
+  math:'Use everyday maths: count money at the shop, share food into equal parts, measure with cups when cooking.',
+  read:'Read a short story together each evening and ask two questions about it: who was in it, and what happened.',
+};
+const PLACE_TOPIC_NAMES={Colors:'Colours','Simple vocabulary':'Naming things'};
+/* The last assessment, for the parent dashboard. */
+function placeReport(child) {
+  const p=child.place;
+  if(!p) return '';
+  const level=Assessment.levels[p.level]||'';
+  const when=p.at?new Date(p.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+  const again=`<button type="button" class="btn small ghost" data-place-again="${esc(child.id)}" style="margin-top:10px">${icon('repeat',16)} Take the check again</button>`;
+  if(p.total==null) return `<p>Starting level: <b>${esc(level)}</b>${when?` · ${esc(when)}`:''}</p>${again}`;
+  const early=p.level<=2;
+  const labels=early?{math:'Numbers, colours and shapes',read:'Letters and words'}:{math:'Mathematics',read:'Reading and English'};
+  const percent=p.total?Math.round(100*p.correct/p.total):0;
+  const bars=['math','read'].map(k=>{const x=(p.subjects||{})[k]||{right:0,total:0};const w=x.total?Math.round(100*x.right/x.total):0;
+    return `<div class="result-bar"><div class="result-bar-top"><span>${esc(labels[k])}</span><b>${x.right} of ${x.total}</b></div><div class="result-track"><span style="width:${w}%"></span></div></div>`;}).join('');
+  const chips=list=>list.map(t=>`<span class="result-chip">${esc(PLACE_TOPIC_NAMES[t]||t)}</span>`).join('');
+  const tips=[...new Set((p.missed||[]).map(t=>PLACE_TIPS[t]).filter(Boolean))].slice(0,3);
+  const expected=p.expected??p.level;
+  return `<p style="margin:0 0 10px"><b>${p.correct} of ${p.total} correct</b> (${percent}%)${when?` · ${esc(when)}`:''}</p>${bars}
+    <p style="margin:12px 0 0">Starting level: <b>${esc(level)}</b>${p.level<expected?' · a little below their age and class':p.level>expected?' · above their age and class':''}</p>
+    ${p.strong?.length?`<p style="margin:12px 0 6px;font-weight:700">Doing well</p><div class="result-chips">${chips(p.strong)}</div>`:''}
+    ${p.missed?.length?`<p style="margin:12px 0 6px;font-weight:700">To practise</p><div class="result-chips">${chips(p.missed)}</div>`:''}
+    ${tips.length?`<ul class="result-tips">${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${again}`;
+}
+
 HK.screens.placement = el => {
   const learner=Store.active();
   let session;
@@ -231,13 +268,13 @@ HK.screens.placement = el => {
   };
   const leave=()=>HK.go('home', {}, {reset:true});
   const visual=choice=>{
-    if(choice.dots) return '<span aria-hidden="true">'+Array(choice.dots).fill('●').join(' ')+'</span>';
+    if(choice.dots) return pic(['One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'][choice.dots-1]||String(choice.dots),80);
     if(choice.color) return '<span aria-hidden="true" style="background:'+choice.color+';border-radius:16px;border:1px solid #8899b0;width:80%;height:65%;display:block"></span>';
     if(choice.shape) {
       const shape=SHAPES.find(value=>value[0].trim()===choice.shape);
       return shape ? shapeSvg(shape,'#1b7296',70) : esc(choice.label);
     }
-    if(choice.picture) return choice.picture==='Leaf' ? '<span aria-hidden="true" style="font-size:48px">🍃</span>' : (pic(choice.picture,80) || esc(choice.label));
+    if(choice.picture) return pic(choice.picture,80) || esc(choice.label);
     return esc(choice.label);
   };
   function fail(stage,error) {
@@ -325,13 +362,55 @@ HK.screens.placement = el => {
     const child=currentLearner();
     const place={...session.results(),at:Date.now()};
     Store.saveChild({...child,place,placeAsked:true});
-    el.innerHTML=`<div class="center-col">${kidAvatar(child,90)}
-      <h2>Assessment complete</h2>
-      <p>Suggested starting level <strong>${esc(Assessment.levels[place.level])}</strong></p>
-      <p class="muted">${place.confidence>=70?'We found a good starting point.':'We’ll start gently and adjust as you learn.'}</p>
-      <button type="button" class="btn" id="placement-home">${icon('home',22)} Continue to home</button></div>`;
+    const total=place.total||session.attempts.length, right=place.correct??session.attempts.filter(a=>a.correct).length;
+    const wrong=total-right, percent=total?Math.round(100*right/total):0;
+    const early=session.range.early;
+    const labels=early?{math:'Numbers, colours and shapes',read:'Letters and words'}:{math:'Mathematics',read:'Reading and English'};
+    const level=Assessment.levels[place.level], expected=place.expected??place.level;
+    const compare=place.level===expected?'This matches what we expect for their age and class.'
+      :place.level<expected?'This is a little below their age and class. Lessons start here and move up as the child improves.'
+      :'This is above their age and class. Lessons will give the child more challenge.';
+    const overall=percent>=80?'A great start. Let the child learn and play every day for 15 to 20 minutes; lessons get harder by themselves.'
+      :percent>=50?'A good start. Practise the topics listed above together for about 10 minutes a day.'
+      :'Start gently. Sit with the child for the first lessons, read the questions aloud and praise every try. Take this check again in two weeks.';
+    const tips=[...new Set([...place.missed.map(topic=>PLACE_TIPS[topic]||PLACE_SUBJECT_TIPS[session.attempts.find(a=>a.topic===topic)?.subject]).filter(Boolean)])].slice(0,3);
+    const bar=subject=>{const x=(place.subjects||{})[subject]||{right:0,total:0};const p=x.total?Math.round(100*x.right/x.total):0;
+      return `<div class="result-bar"><div class="result-bar-top"><span>${esc(labels[subject])}</span><b>${x.right} of ${x.total}</b></div><div class="result-track"><span style="width:${p}%"></span></div></div>`;};
+    const chips=list=>list.map(topic=>`<span class="result-chip">${esc(PLACE_TOPIC_NAMES[topic]||topic)}</span>`).join('');
+    el.innerHTML=`<div class="scroll result-screen">
+      <div class="result-head">${kidAvatar(child,72)}<div><h2>Well done, ${esc(child.name||'')}!</h2><p class="muted">Assessment complete</p></div></div>
+      <div class="card result-score">
+        <div class="result-ring" style="--p:${percent}" role="img" aria-label="${right} of ${total} correct"><b>${right}</b><small>of ${total}</small></div>
+        <div><p class="result-big">${right} correct</p><p class="muted">${wrong} missed · ${percent}%</p></div>
+      </div>
+      <div class="card">${bar('math')}${bar('read')}</div>
+      <div class="card"><h3>Suggested starting level: ${esc(level)}</h3><p>${esc(compare)}</p></div>
+      ${place.strong.length?`<div class="card"><h3>Doing well</h3><div class="result-chips">${chips(place.strong)}</div></div>`:''}
+      ${place.missed.length?`<div class="card"><h3>To practise</h3><div class="result-chips">${chips(place.missed)}</div></div>`:''}
+      <div class="card"><h3>For the parent: what to do now</h3><p>${esc(overall)}</p>
+        ${tips.length?`<ul class="result-tips">${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+        ${AI.ready()?`<button type="button" class="btn ghost" id="placement-advice" style="margin-top:12px">${icon('help',18)} Get personal advice</button><div id="placement-advice-text" class="result-advice" role="status"></div>`:''}
+      </div>
+      <button type="button" class="btn block" id="placement-home">${icon('home',22)} Continue to home</button></div>`;
     $('#placement-home',el).addEventListener('click',leave);
-    $('#placement-home',el).focus();
+    const adviceButton=$('#placement-advice',el);
+    if(adviceButton) adviceButton.addEventListener('click',async()=>{
+      const out=$('#placement-advice-text',el);
+      adviceButton.disabled=true; out.textContent='Preparing advice…';
+      const subjects=Object.entries(place.subjects||{}).map(([k,v])=>`${labels[k]}: ${v.right} of ${v.total}`).join('; ');
+      try {
+        const text=await AI.ask({maxTokens:500,
+          system:'You advise Tanzanian parents about their child\'s learning. Write in simple, warm English for a parent. Give 4 short practical tips as lines starting with "- ", using everyday things found at home in Tanzania. No medical or diagnostic words, no comparing the child with others.',
+          text:`Child: ${child.name||'the child'}, age ${child.birth?ageYears(child.birth):'unknown'}, class ${child.grade||'not given'}. Placement check: ${right} of ${total} correct. ${subjects}. Suggested starting level: ${level}; expected level for age and class: ${Assessment.levels[expected]}. Topics missed: ${place.missed.join(', ')||'none'}. Topics done well: ${place.strong.join(', ')||'none'}. What should the parent do this week?`});
+        if(!live()) return;
+        const lines=text.split('\n').map(l=>l.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean).slice(0,6);
+        out.innerHTML=`<ul class="result-tips">${lines.map(l=>`<li>${esc(l.replace(/\*\*/g,''))}</li>`).join('')}</ul>`;
+        adviceButton.remove();
+      } catch(error) { if(live()) {out.textContent=error.message||'Advice is not available right now.'; adviceButton.disabled=false;} }
+    });
+    setTimeout(()=>{ if(live()) speak(right>=total/2?`Well done! You got ${right} right.`:`Good try! You got ${right} right. Let's learn more together.`); },300);
+    $('#placement-home',el).focus({preventScroll:true});
+    const top=$('.result-screen',el); if(top) top.scrollTop=0;
   }
   intro(learner?'':'Choose a learner profile before starting.');
   return ()=>{

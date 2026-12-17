@@ -97,7 +97,7 @@ function authorize(req,path,method,b){
   }
   if(method==='POST' && path==='/api/ai/assist'){
     requireFields('POST','/api/ai/assist',b);
-    return {result:require('./routes-homework').assist('child:'+d.child,b,d.parent)};
+    return {result:require('./ai').withOwner(d.parent,()=>require('./routes-homework').assist('child:'+d.child,b,d.parent))};
   }
   if (method==='UPLOAD' && Number(url.searchParams.get('child_id'))===d.child) return {parent:q.get('SELECT * FROM users WHERE id=?',d.parent)};
   if (method==='FILE'){

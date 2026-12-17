@@ -306,7 +306,7 @@ const I18N_EN = {
 "Gusa vidole vya miguu mara 8": "Touch your toes 8 times",
 "HUGO KID Mzazi": "HUGO KID Parent",
 "HUGO KID Shule": "HUGO KID School",
-"HUGO KID ni programu ya elimu kwa watoto wa miaka 3 hadi 12, inayotolewa na HUGO TECH (Tanzania). Inatoa masomo, homework ya kidijitali, michezo ya kujifunza, msaidizi wa AI (Nuru) na udhibiti wa muda kwa mzazi.": "HUGO KID is a learning app for children aged 3 to 12, provided by HUGO TECH (Tanzania). It offers lessons, digital homework, learning games, an AI helper (Nuru) and time controls for parents.",
+"HUGO KID ni programu ya elimu kwa watoto wa miaka 3 hadi 12, inayotolewa na HUGO TECH (Tanzania). Inatoa masomo, homework ya kidijitali, michezo ya kujifunza, msaidizi wa AI (Nuru) na udhibiti wa muda kwa mzazi.": "HUGO KID is a games app for children aged 3 to 13 that builds their skills, made by HUGO TECH (Tanzania). Children play racing, football, flying, cooking and adventure games that grow counting, reading and thinking skills, with homework, lessons, an AI helper (Nuru) and time controls for parents.",
 "HUGO KID · Msimamizi mkuu": "HUGO KID · Super admin",
 "Habari": "Hello",
 "Habari za asubuhi": "Good morning",

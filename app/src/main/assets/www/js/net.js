@@ -88,7 +88,7 @@ const Net = {
       }
       if (r.status === 403 && j.access_status) this.applyAccess(token, { ...this.user(), access_status: j.access_status });
     }
-    if (!r.ok) throw new Error(j.error || ('Request failed: ' + r.status));
+    if (!r.ok) throw Object.assign(new Error(j.error || ('Request failed: ' + r.status)), { status: r.status });
     return j;
   },
   get(p) { return this.api('GET', p); },
@@ -103,7 +103,7 @@ const Net = {
     const type = !blob.type || blob.type === 'application/octet-stream' ? documents[ext] || 'application/octet-stream' : blob.type;
     const r = await fetch(this.base() + '/api/upload?' + qs, { method: 'POST', headers: { authorization: 'Bearer ' + this.token(), 'content-type': type }, body: blob });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Kupakia kumeshindikana');
+    if (!r.ok) throw new Error(j.error || 'Upload failed.');
     return j;
   },
   fileUrl(name) { return this.base() + '/api/files/' + encodeURIComponent(name) + '?token=' + encodeURIComponent(this.token() || ''); },

@@ -48,14 +48,81 @@ Copy each question exactly as it appears on the paper (including numbers and sum
   },
 };
 
+/* Parent connects their own AI key (Gemini, ChatGPT or Claude). The key goes to the server encrypted
+   and is never shown again; Nuru then uses it for this family's children. */
+const AI_PROVIDERS = [
+  { id: 'gemini', name: 'Gemini', by: 'Google', url: 'https://aistudio.google.com/apikey', hint: 'Starts with AIza', note: 'Has a free tier for light use.' },
+  { id: 'openai', name: 'ChatGPT', by: 'OpenAI', url: 'https://platform.openai.com/api-keys', hint: 'Starts with sk-', note: 'Paid per use. Add credit in your OpenAI account.' },
+  { id: 'claude', name: 'Claude', by: 'Anthropic', url: 'https://console.anthropic.com/settings/keys', hint: 'Starts with sk-ant-', note: 'Paid per use. Add credit in your Anthropic account.' },
+];
 HK.screens.aiSettings = el => {
-  el.innerHTML=`<div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>Nuru assistant</h1></div>
-    <div class="scroll"><div class="card"><p>Nuru uses the AI provider configured by the app administrator.</p>
-    <label><input id="ai-enabled" type="checkbox" ${AI.cfg().enabled?'checked':''}> Enable Nuru on this device</label></div>
-    <button id="save" class="btn block">Save</button><button id="log" class="btn block ghost">View conversations</button></div>`;
-  $('#bk',el).onclick=()=>HK.back();
-  $('#save',el).onclick=()=>{AI.save({enabled:$('#ai-enabled',el).checked});HK.back();};
-  $('#log',el).onclick=()=>HK.go('aiLog');
+  let state = null, chosen = 'gemini';
+  el.innerHTML = `<div class="topbar"><button class="icon-btn" id="bk" aria-label="Back">${icon('back')}</button><h1>Nuru assistant</h1></div>
+    <div class="scroll" id="ai-body"><div class="card"><p class="muted">Loading…</p></div></div>`;
+  $('#bk', el).onclick = () => HK.back();
+  const body = $('#ai-body', el);
+  const draw = () => {
+    const current = state && state.has_key ? AI_PROVIDERS.find(p => p.id === state.provider) : null;
+    const pick = AI_PROVIDERS.find(p => p.id === chosen);
+    body.innerHTML = `
+      ${current ? `<div class="card ai-connected"><div class="row" style="gap:12px;align-items:center">
+          <span class="ai-dot">${icon('check', 20)}</span>
+          <div class="grow"><b>Connected to ${current.name}</b><small>Key ending in ${esc(state.hint || '••••')}${state.model ? ' · ' + esc(state.model) : ''}</small></div>
+          <button class="btn small ghost" id="ai-remove">${icon('trash', 16)} Remove</button></div>
+          <p class="muted" style="margin:10px 0 0">Nuru uses this key for your children's questions, AI Studio, App Builder and homework help.</p></div>`
+        : `<div class="card"><h3>Connect an AI to Nuru</h3><p class="muted">${state && state.server_ai ? 'Nuru already works with the HUGO KID AI. You can also connect your own key so your family uses it instead.' : 'Choose an AI and paste your API key. Nuru will use it to answer your children, check homework and help in AI Studio.'}</p></div>`}
+      ${state && !state.can_store ? '<div class="card dup-card"><p>Saving keys is not switched on for this server yet. Ask HUGO TECH to finish the AI setup.</p></div>' : ''}
+      <div class="card">
+        <h3>${current ? 'Change AI' : 'Choose your AI'}</h3>
+        <div class="ai-pick">${AI_PROVIDERS.map(p => `<button class="ai-opt${p.id === chosen ? ' on' : ''}" data-p="${p.id}" aria-pressed="${p.id === chosen}"><b>${p.name}</b><small>${p.by}</small></button>`).join('')}</div>
+        <ol class="ai-steps">
+          <li>Open <a href="${pick.url}" target="_blank" rel="noopener">${pick.url.replace('https://', '')}</a> and sign in.</li>
+          <li>Create an API key and copy it. ${esc(pick.note)}</li>
+          <li>Paste it below. ${esc(pick.hint)}.</li>
+        </ol>
+        <label class="label" for="ai-key">${pick.name} API key</label>
+        <div class="ai-key-row"><input class="field" id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here"></div>
+        <details class="ai-adv"><summary>Advanced: choose a model</summary>
+          <label class="label" for="ai-model">Model (optional)</label><input class="field" id="ai-model" maxlength="80" placeholder="Leave empty for the recommended model" value="${esc(state && state.provider === chosen ? state.model || '' : '')}"></details>
+        <button class="btn block" id="ai-save" style="margin-top:14px">Test and save</button>
+        <p class="builder-status" id="ai-status" role="status"></p>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">The key is encrypted on our server and never shown again. Any cost from the AI company is billed to your own account with them.</p>
+      </div>
+      <div class="card">
+        <label class="row" style="gap:10px;align-items:center"><input id="ai-enabled" type="checkbox" ${AI.cfg().enabled ? 'checked' : ''}> <span>Allow Nuru on this device</span></label>
+        <button id="log" class="btn block ghost" style="margin-top:12px">View children's conversations with Nuru</button>
+      </div>`;
+    $$('.ai-opt', body).forEach(b => b.onclick = () => { chosen = b.dataset.p; draw(); });
+    $('#ai-enabled', body).onchange = e => AI.save({ enabled: e.target.checked });
+    $('#log', body).onclick = () => HK.go('aiLog');
+    const rm = $('#ai-remove', body);
+    if (rm) rm.onclick = () => confirmBox(el, 'Remove your AI key?', 'Nuru stops using your key. You can connect it again at any time.', 'Remove', async () => {
+      try { await Net.del('/api/parent/ai'); toast('Key removed'); await load(); } catch (e) { toast(e.message); }
+    });
+    $('#ai-save', body).onclick = async () => {
+      const key = $('#ai-key', body).value.trim();
+      const status = $('#ai-status', body);
+      if (key.length < 20) { status.textContent = 'Paste the whole API key first.'; return; }
+      const button = $('#ai-save', body);
+      button.disabled = true; status.textContent = 'Testing your key with ' + pick.name + '…';
+      try {
+        await Net.put('/api/parent/ai', { provider: chosen, key, model: $('#ai-model', body).value.trim() });
+        AI.save({ enabled: true });
+        toast(pick.name + ' connected');
+        await load();
+      } catch (e) { status.textContent = e.message; button.disabled = false; }
+    };
+  };
+  const load = async () => {
+    if (!Net.online() || Net.role() !== 'parent') {
+      body.innerHTML = '<div class="card"><h3>Sign in to connect an AI</h3><p class="muted">Connecting Gemini, ChatGPT or Claude needs the internet and a parent account.</p></div>';
+      return;
+    }
+    try { state = await Net.get('/api/parent/ai'); if (state.has_key) chosen = state.provider; }
+    catch (e) { state = { has_key: false, can_store: true }; }
+    if (el.isConnected) draw();
+  };
+  load();
 };
 
 HK.screens.aiLog = (el) => {

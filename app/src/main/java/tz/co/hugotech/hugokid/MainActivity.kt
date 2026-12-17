@@ -18,6 +18,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.MediaStore
 import android.provider.Settings
+import android.os.UserManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -119,6 +120,11 @@ class MainActivity : AppCompatActivity() {
 
     /* Request camera access before opening the media picker. */
     private var pendingChooser: Pair<Boolean, Array<String>>? = null
+    /* Android refuses "add device administrator" when it is opened as a new task, so it is opened for a result
+       from this activity. When the parent comes back, the page refreshes to show the new state. */
+    private val askAdmin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        if (pageReady) web.evaluateJavascript("window.HK && HK.onResume && HK.onResume()", null)
+    }
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         val p = pendingChooser
         pendingChooser = null
@@ -132,6 +138,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
+        /* Phones stay in portrait; a television is always landscape. */
+        if (isTelevision()) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
 
@@ -303,7 +311,10 @@ class MainActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_INITIAL_INTENTS, extras.toTypedArray())
         }
         return try {
-            pauseForSetup(3)
+            val apps = LearningMode.handlers(this, pick) + extras.flatMap { LearningMode.handlers(this, it) } +
+                LearningMode.handlers(this, Intent(MediaStore.ACTION_IMAGE_CAPTURE)) +
+                listOf("com.android.documentsui", "com.google.android.documentsui", "com.google.android.providers.media.module", "com.android.providers.media.module")
+            allowTaskApps(apps, 5)
             pickFiles.launch(chooser)
             true
         } catch (e: Exception) {
@@ -376,6 +387,11 @@ class MainActivity : AppCompatActivity() {
             LearningMode.pause(this, 0)
             finishingSetupVisit = false
         }
+        /* Back in HUGO KID: the short task is over, so the extra apps are closed again. */
+        LearningMode.clearTaskApps(this)
+        if (LearningMode.isOn(this)) {
+            try { ContextCompat.startForegroundService(this, Intent(this, GuardService::class.java)) } catch (e: Exception) { }
+        }
         applyManagedLearningMode()
         if (pageReady) web.evaluateJavascript("window.HK && HK.onResume && HK.onResume()", null)
     }
@@ -411,9 +427,14 @@ class MainActivity : AppCompatActivity() {
         val admin = LearningMode.adminComponent(this)
         val enabled = LearningMode.isOn(this)
         val active = enabled && System.currentTimeMillis() >= LearningMode.pauseUntil(this)
-        val apps = LearningMode.allowed(this).keys().asSequence().filterNot { LearningMode.restrictedApp(this, it) }.toList()
+        val apps = (LearningMode.allowed(this).keys().asSequence().toList() + LearningMode.taskApps(this)).filterNot { LearningMode.restrictedApp(this, it) }.distinct()
         val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         manager.setUninstallBlocked(admin, packageName, enabled)
+        /* On a phone set up as a managed device, also close the ways around the protection. */
+        for (rule in listOf(UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_ADD_USER,
+                UserManager.DISALLOW_DEBUGGING_FEATURES)) {
+            try { if (enabled) manager.addUserRestriction(admin, rule) else manager.clearUserRestriction(admin, rule) } catch (e: Exception) { }
+        }
         if (active) {
             manager.setLockTaskPackages(admin, (apps + packageName).toTypedArray())
             if (activityManager.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE && manager.isLockTaskPermitted(packageName)) {
@@ -425,10 +446,90 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /* A short task outside HUGO KID (a link, the camera): only the apps that do it are let through. */
+    private fun allowTaskApps(apps: Collection<String>, minutes: Int) {
+        LearningMode.allowForTask(this, apps, minutes)
+        applyManagedLearningMode()
+    }
+
     private fun pauseForSetup(minutes: Int) {
         finishingSetupVisit = true
         LearningMode.pause(this, minutes)
         applyManagedLearningMode()
+    }
+
+    private fun isTelevision(): Boolean {
+        val ui = getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager
+        return ui.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    private fun updateStatus(state: String, detail: Any) {
+        val value = if (detail is Number) detail.toString() else JSONObject.quote(detail.toString())
+        runOnUiThread { web.evaluateJavascript("window.HK_onUpdate && window.HK_onUpdate('$state', $value)", null) }
+    }
+
+    /* Downloads the new APK into the app's own storage, checks it is exactly the published file,
+       then hands it to Android's installer. Android itself refuses it unless it is signed with the same key. */
+    private fun downloadAndInstall(url: String, sha256: String) {
+        val dir = File(cacheDir, "updates").apply { mkdirs() }
+        val file = File(dir, "HUGO-KID.apk")
+        try {
+            val conn = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
+            conn.connectTimeout = 15000
+            conn.readTimeout = 30000
+            conn.instanceFollowRedirects = false
+            if (conn.responseCode != 200) throw Exception("The server answered ${conn.responseCode}.")
+            val total = conn.contentLengthLong
+            if (total > 60L * 1024 * 1024) throw Exception("The update is too large.")
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            var done = 0L
+            var shown = -1
+            conn.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        done += n
+                        if (done > 60L * 1024 * 1024) throw Exception("The update is too large.")
+                        if (total > 0) {
+                            val pct = (done * 100 / total).toInt()
+                            if (pct != shown) { shown = pct; updateStatus("progress", pct) }
+                        }
+                    }
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual != sha256) throw Exception("The download was damaged. Please try again.")
+            runOnUiThread { openInstaller(file) }
+        } catch (e: Exception) {
+            file.delete()
+            updateStatus("error", e.message ?: "The update could not be downloaded.")
+        }
+    }
+
+    private fun startSafely(i: Intent): Boolean = try {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); true
+    } catch (e: Exception) { false }
+
+    private fun openInstaller(file: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pauseForSetup(5)
+            startSafely(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            updateStatus("permission", "Allow HUGO KID to install updates, then come back and tap Update again.")
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val install = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        pauseForSetup(5)
+        if (startSafely(install)) updateStatus("installing", "Follow the steps on the screen to finish the update.")
+        else updateStatus("error", "Android could not open the installer.")
     }
 
     inner class Bridge {
@@ -437,13 +538,33 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun isNative(): Boolean = true
 
+        /* ----- App updates: the web page offers the update, Android downloads, checks and installs it. ----- */
+        @JavascriptInterface
+        fun appVersion(): Long = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        } catch (e: Exception) { 0L }
+
+        @JavascriptInterface
+        fun isTv(): Boolean = isTelevision()
+
+        @JavascriptInterface
+        fun installUpdate(url: String, sha256: String) {
+            if (!url.startsWith("https://") || !url.endsWith("/download/HUGO-KID.apk") || !Regex("^[a-f0-9]{64}$").matches(sha256)) {
+                updateStatus("error", "This update link is not valid.")
+                return
+            }
+            Thread { downloadAndInstall(url, sha256) }.start()
+        }
+
         /* Open PDFs and external links. */
         @JavascriptInterface
         fun openUrl(url: String) {
             if (!url.startsWith("https://") && !url.startsWith("http://")) return
             runOnUiThread {
-                pauseForSetup(5)
-                tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                allowTaskApps(LearningMode.handlers(ctx, view), 10)
+                tryStart(view) }
         }
 
         /* ----- Text to speech ----- */
@@ -496,6 +617,7 @@ class MainActivity : AppCompatActivity() {
             o.put("overlay", LearningMode.hasOverlay(ctx))
             o.put("home", LearningMode.isDefaultHome(ctx))
             o.put("admin", LearningMode.isAdmin(ctx))
+            o.put("battery", LearningMode.ignoresBattery(ctx))
             val policy = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             o.put("managed", policy.isDeviceOwnerApp(packageName))
             o.put("paused", System.currentTimeMillis() < LearningMode.pauseUntil(ctx))
@@ -586,14 +708,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openBatterySettings() {
+            runOnUiThread {
+                pauseForSetup(3)
+                @Suppress("BatteryLife")
+                val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                if (!tryStart(ask)) tryStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+
+        @JavascriptInterface
         fun requestAdmin() {
             runOnUiThread {
                 pauseForSetup(5)
                 val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, LearningMode.adminComponent(ctx))
-                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Inazuia mtoto kufuta HUGO KID bila ruhusa ya mzazi.")
+                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Stops the child from removing HUGO KID without a parent.")
                 }
-                tryStart(i)
+                try { askAdmin.launch(i) }
+                catch (e: Exception) { tryStart(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
             }
         }
 
