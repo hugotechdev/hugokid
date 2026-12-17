@@ -120,7 +120,7 @@ HK.screens.mathLesson = (el) => {
   const g = ageGroup(c);
   const t0 = Date.now();
   const make = () => {
-    if (g === 'explorer') { const a = 1 + rnd(5), b = 1 + rnd(4); return { html: `<span>${a} + ${b} = ?<br><span style="font-size:15px;color:var(--muted)">Use your fingers to count</span></span>`, say: `${a} plus ${b}`, opts: numOpts(a + b, 3, 2, 1) }; }
+    if (g === 'explorer') { const a = 1 + rnd(5), b = 1 + rnd(4); return { html: `<span>${a} + ${b} = ?<br><span style="font-size:15px;color:var(--muted)">Use your fingers to count</span></span>`, math: `${a} + ${b}`, say: `${a} plus ${b}`, opts: numOpts(a + b, 3, 2, 1) }; }
     if (g === 'adventurer') {
       const t = rnd(3);
       if (t === 0) { const a = 10 + rnd(40), b = 1 + rnd(20); return { text: `${a} + ${b} = ?`, say: `${a} plus ${b}`, opts: numOpts(a + b, 4, 5) }; }
@@ -133,7 +133,7 @@ HK.screens.mathLesson = (el) => {
     const denominators = [[2, 'half', 'halves'], [4, 'quarter', 'quarters'], [5, 'fifth', 'fifths'], [10, 'tenth', 'tenths']];
     const [d, singular, plural] = pick(denominators);
     const n = 1 + rnd(d - 1);
-    return { text: `What is ${n}/${d} of ${d * 10}?`, say: `What is ${n} ${n === 1 ? singular : plural} of ${d * 10}?`, opts: numOpts(n * 10, 4, 10, 1) };
+    return { text: `What is ${n}/${d} of ${d * 10}?`, math: `${n}/${d} of ${d * 10}`, say: `What is ${n} ${n === 1 ? singular : plural} of ${d * 10}?`, opts: numOpts(n * 10, 4, 10, 1) };
   };
   runQuiz(el, 'Maths', Array.from({ length: 8 }, make), stars => saveLesson(c, 'math', stars), 'math');
   return () => HK.addLearnTime(c, Math.round((Date.now() - t0) / 1000));
@@ -152,7 +152,8 @@ function saveLesson(c, key, stars) {
 }
 
 function runQuiz(el, title, qs, onDone, skill = 'read') {
-  let i = 0, first = 0, missed = false;
+  let i = 0, first = 0, missed = false, wrong = 0;
+  const child = Store.active();
   const draw = () => {
     if (i >= qs.length) {
       const stars = first >= qs.length ? 3 : first >= Math.ceil(qs.length * 0.6) ? 2 : 1;
@@ -162,7 +163,7 @@ function runQuiz(el, title, qs, onDone, skill = 'read') {
       Sfx.win(); confetti(el); speak("Congratulations! You finished the lesson");
       return modal(el, { iconName: 'nuru', title: 'Lesson complete!', html: `<div class="earned">${starsHTML(stars, 3, 44)}</div><p>Correct on the first try: ${first}/${qs.length}</p>`, buttons: [{ label: 'Repeat lesson', cls: 'sun', icon: 'repeat', onClick: () => HK.render() }, { label: 'More lessons', cls: 'ghost', onClick: () => HK.back() }] });
     }
-    const q = qs[i]; missed = false;
+    const q = qs[i]; missed = false; wrong = 0;
     el.innerHTML = `
       <div class="topbar"><button class="icon-btn" id="bk">${icon('back')}</button><h1>${esc(title)}</h1></div>
       <div class="g-body g-quiz-body">
@@ -180,7 +181,15 @@ function runQuiz(el, title, qs, onDone, skill = 'read') {
       const o = q.opts[+b.dataset.k];
       if (b.closest('.g-opts').querySelector('.ok')) return;
       if (o.ok) { b.classList.add('ok'); if (!missed) first++; Sfx.good(); celebrateMascot(el); i++; setTimeout(() => { if (b.isConnected) draw(); }, 650); }
-      else { b.classList.add('no'); missed = true; Sfx.bad(); vibrate(60); }
+      else {
+        b.classList.add('no'); missed = true; Sfx.bad(); vibrate(60);
+        /* Two wrong answers on a maths question: Nuru shows how to work it out, at the child's level. */
+        if (++wrong === 2 && skill === 'math') {
+          const right = q.opts.find(x => x.ok);
+          const steps = MathHelp.explain(q.math || q.text || q.say || '', right && right.label, MathHelp.tier(child));
+          if (steps) MathHelp.show($('.g-body', el), steps);
+        }
+      }
     });
   };
   draw();

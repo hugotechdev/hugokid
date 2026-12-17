@@ -210,7 +210,7 @@ HK.screens.skillPractice = (el,p) => {
   const forGame = target?.skill.id === skill.id;
   const planned = forGame ? target.count : 5;
   const size = child.needs?.includes('attention') ? Math.min(4,planned) : planned;
-  let questions, index, correct, touched, assisted;
+  let questions, index, correct, touched, assisted, wrong = 0;
   const started=Date.now();
   const layout=(body,title=skill.title)=>{
     el.innerHTML=`<div class="topbar"><button class="icon-btn" id="practice-back" aria-label="Back">${icon('back')}</button><h1>${esc(title)}</h1></div><div class="scroll curriculum"><section class="card">${body}</section></div>`;
@@ -218,7 +218,7 @@ HK.screens.skillPractice = (el,p) => {
   };
   const start=()=>{
     questions=Curriculum.choose(Store.child(child.id),skill,size,forGame?target.step:0);
-    index=0; correct=[]; touched=false; assisted=false;
+    index=0; correct=[]; touched=false; assisted=false; wrong=0;
     if (questions.length !== size) {
       layout('<p>There are no fresh questions available for this skill yet.</p>');
       return;
@@ -264,11 +264,16 @@ HK.screens.skillPractice = (el,p) => {
         touched=true;
         button.disabled=true; Sfx.bad(); FX.shake(button);
         if (q.early) speak('Try again','en-TZ');
-        $('#practice-feedback',el).textContent='Try again. '+skill.guide;
+        $('#practice-feedback',el).textContent=q.early?'':'Try again. '+skill.guide;
+        /* Two wrong answers on a maths question: Nuru shows how to work it out, at the child's level. */
+        if (++wrong===2 && skill.domain==='math') {
+          const steps=MathHelp.explain(q.text,q.answer,q.early?'early':MathHelp.tier(child),q.choices);
+          if (steps) { assisted=true; $('#practice-feedback',el).textContent=''; MathHelp.show($('.card',el),steps); }
+        }
         return;
       }
       if (!touched && !assisted) correct.push(q.id);
-      index++; touched=false; assisted=false;
+      index++; touched=false; assisted=false; wrong=0;
       if (q.early) { button.classList.add('right'); Sfx.good(); FX.burstFrom(button,{n:18}); speak('Well done!','en-TZ'); setTimeout(()=>{ if (el.isConnected) draw(); },900); return; }
       draw();
     });

@@ -1886,3 +1886,233 @@
   position: fixed;
   z-index: 9000;
 }
+.mh-panel {
+  margin: 16px 0 4px;
+  padding: 14px 16px 16px;
+  border-radius: 20px;
+  background: #FFF8E6;
+  border: 2px solid #FFE1A0;
+  text-align: left;
+  animation: mhIn .4s cubic-bezier(.2, .8, .2, 1) both;
+}
+.mh-panel.done {
+  opacity: .75;
+}
+.mh-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.mh-head h3 {
+  margin: 0;
+  font: 800 18px var(--font-head);
+  color: var(--navy);
+}
+.mh-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: mh;
+}
+.mh-step {
+  counter-increment: mh;
+  position: relative;
+  padding: 10px 12px 10px 44px;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--navy);
+  animation: mhIn .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+.mh-step::before {
+  content: counter(mh);
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1EA7F0;
+  color: #fff;
+  font: 800 13px var(--font-head);
+}
+.mh-eq {
+  display: inline-block;
+  margin: 2px 4px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: #EEF8FF;
+  font: 800 18px var(--font-head);
+  color: #0D2461;
+  white-space: nowrap;
+}
+.mh-op {
+  font: 800 26px var(--font-head);
+  margin: 0 6px;
+  vertical-align: middle;
+  color: #E0476B;
+}
+.mh-things {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.mh-thing {
+  display: inline-grid;
+  place-items: center;
+  animation: mhPop .35s calc(var(--i) * 90ms) cubic-bezier(.3, 1.5, .5, 1) both;
+}
+.mh-thing img,
+.mh-thing svg {
+  width: 40px;
+  height: 40px;
+}
+.mh-dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1EA7F0;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15);
+}
+.mh-new .mh-dot {
+  background: #F6A623;
+}
+.mh-count .mh-thing {
+  animation: mhPop .35s calc(var(--i) * 90ms) cubic-bezier(.3, 1.5, .5, 1) both, mhCount .5s calc(var(--i) * 400ms + .4s) ease-in-out both;
+}
+.mh-thing.gone {
+  animation: mhGone .5s calc((var(--i) * 150ms) + .6s) ease-in both;
+}
+.mh-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.mh-group {
+  padding: 6px;
+  border-radius: 12px;
+  border: 2px dashed #9CC9F5;
+  background: #F5FAFF;
+}
+.mh-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mh-tick {
+  min-width: 34px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: #EEF2F8;
+  text-align: center;
+  font: 700 15px var(--font-head);
+  color: #4A5A80;
+}
+.mh-tick.on {
+  background: #0F9F84;
+  color: #fff;
+  transform: scale(1.12);
+}
+.mh-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: max-content;
+  margin: 6px 0 0 4px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #EEF8FF;
+  font: 800 20px/1.3 var(--font-head);
+  color: #0D2461;
+  font-variant-numeric: tabular-nums;
+}
+.mh-col span:last-child {
+  border-bottom: 2px solid #0D2461;
+}
+.mh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.mh-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@keyframes mhIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mhPop {
+  from {
+    opacity: 0;
+    transform: scale(.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mhCount {
+  50% {
+    transform: scale(1.3);
+  }
+}
+@keyframes mhGone {
+  to {
+    opacity: .15;
+    transform: translateY(8px) scale(.7);
+    filter: grayscale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-panel,
+  .mh-step,
+  .mh-thing,
+  .mh-count .mh-thing,
+  .mh-thing.gone {
+    animation: none;
+  }
+  .mh-thing.gone {
+    opacity: .2;
+  }
+}
+.mh-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mh-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #F5F7FB;
+  font-size: 14px;
+}
+.mh-pick.on {
+  background: #DCF5EC;
+  outline: 3px solid #0F9F84;
+  animation: mhPop .4s cubic-bezier(.3, 1.5, .5, 1) both;
+}

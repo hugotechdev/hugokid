@@ -105,7 +105,7 @@ HK.screens.mathLesson = (el) => {
   const make = () => {
     if (g === "explorer") {
       const a = 1 + rnd(5), b = 1 + rnd(4);
-      return { html: "<span>".concat(a, " + ").concat(b, ' = ?<br><span style="font-size:15px;color:var(--muted)">Use your fingers to count</span></span>'), say: "".concat(a, " plus ").concat(b), opts: numOpts(a + b, 3, 2, 1) };
+      return { html: "<span>".concat(a, " + ").concat(b, ' = ?<br><span style="font-size:15px;color:var(--muted)">Use your fingers to count</span></span>'), math: "".concat(a, " + ").concat(b), say: "".concat(a, " plus ").concat(b), opts: numOpts(a + b, 3, 2, 1) };
     }
     if (g === "adventurer") {
       const t2 = rnd(3);
@@ -132,7 +132,7 @@ HK.screens.mathLesson = (el) => {
     const denominators = [[2, "half", "halves"], [4, "quarter", "quarters"], [5, "fifth", "fifths"], [10, "tenth", "tenths"]];
     const [d, singular, plural] = pick(denominators);
     const n = 1 + rnd(d - 1);
-    return { text: "What is ".concat(n, "/").concat(d, " of ").concat(d * 10, "?"), say: "What is ".concat(n, " ").concat(n === 1 ? singular : plural, " of ").concat(d * 10, "?"), opts: numOpts(n * 10, 4, 10, 1) };
+    return { text: "What is ".concat(n, "/").concat(d, " of ").concat(d * 10, "?"), math: "".concat(n, "/").concat(d, " of ").concat(d * 10), say: "What is ".concat(n, " ").concat(n === 1 ? singular : plural, " of ").concat(d * 10, "?"), opts: numOpts(n * 10, 4, 10, 1) };
   };
   runQuiz(el, "Maths", Array.from({ length: 8 }, make), (stars) => saveLesson(c, "math", stars), "math");
   return () => HK.addLearnTime(c, Math.round((Date.now() - t0) / 1e3));
@@ -153,7 +153,8 @@ function saveLesson(c, key, stars) {
   }
 }
 function runQuiz(el, title, qs, onDone, skill = "read") {
-  let i = 0, first = 0, missed = false;
+  let i = 0, first = 0, missed = false, wrong = 0;
+  const child = Store.active();
   const draw = () => {
     if (i >= qs.length) {
       const stars = first >= qs.length ? 3 : first >= Math.ceil(qs.length * 0.6) ? 2 : 1;
@@ -167,6 +168,7 @@ function runQuiz(el, title, qs, onDone, skill = "read") {
     }
     const q = qs[i];
     missed = false;
+    wrong = 0;
     el.innerHTML = '\n      <div class="topbar"><button class="icon-btn" id="bk">'.concat(icon("back"), "</button><h1>").concat(esc(title), '</h1></div>\n      <div class="g-body g-quiz-body">\n        <div class="g-progress">').concat(qs.map((_, k) => '<i class="'.concat(k < i ? "done" : "", '"></i>')).join(""), '</div>\n        <div class="g-q">').concat(q.html || "<span>".concat(esc(q.text), "</span>")).concat(q.say ? '<button class="icon-btn say" id="say" aria-label="Repeat question">'.concat(icon("volume", 22), "</button>") : "", '</div>\n        <div class="g-opts" style="grid-template-columns:repeat(').concat(q.cols || 2, ',1fr)">').concat(q.opts.map((o, k) => '<button class="g-opt '.concat(q.notr ? "notr" : "", '" data-k="').concat(k, '" style="').concat(o.style || "", '">').concat(o.html || esc(o.label), "</button>")).join(""), "</div>\n      </div>");
     $("#bk", el).onclick = () => HK.back();
     const sayButton = $("#say", el);
@@ -193,6 +195,11 @@ function runQuiz(el, title, qs, onDone, skill = "read") {
         missed = true;
         Sfx.bad();
         vibrate(60);
+        if (++wrong === 2 && skill === "math") {
+          const right = q.opts.find((x) => x.ok);
+          const steps = MathHelp.explain(q.math || q.text || q.say || "", right && right.label, MathHelp.tier(child));
+          if (steps) MathHelp.show($(".g-body", el), steps);
+        }
       }
     });
   };
