@@ -11,14 +11,27 @@ android {
         applicationId "tz.co.hugotech.hugokid"
         minSdk 26
         targetSdk 34
-        versionCode 77
-        versionName "2.10.26"
+        versionCode 61
+        versionName "2.10.10"
     }
 
-    /* The release APK is built unsigned here; the GitHub workflow aligns and signs it with apksigner (v1 + v2 + v3). */
+    /* Ufunguo wa kudumu wa kusaini (kutoka GitHub Secrets). Bila huo, APK ya debug inajengwa. */
+    signingConfigs {
+        release {
+            def ks = System.getenv('HK_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('HK_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HK_KEY_ALIAS')
+                keyPassword System.getenv('HK_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            if (System.getenv('HK_KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }
     compileOptions {
