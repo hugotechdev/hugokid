@@ -51,18 +51,19 @@ const EpisodePlay = {
   draftForm(text) {
     return '<form class="episode-draft" data-episode-draft><label>My draft<textarea maxlength="500" rows="3" required></textarea></label>\n      <p>'.concat(esc(text), '</p><p role="status" aria-live="polite"></p><button class="btn block" type="submit">Continue with my draft</button></form>');
   },
-  ask(kit, item, activity, done) {
+  ask(kit, item, activity, done, opts = {}) {
     const root = kit.el;
     const panel = document.createElement("section");
     const early = !!kit.episode.early;
     panel.className = "overlay episode-stop" + (early ? " early-stop" : "");
-    panel.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="episode-stop-title">\n      '.concat(early ? '<h2 id="episode-stop-title" class="early-q notr">'.concat(esc(item.text), "</h2>") : '<p class="episode-kicker">'.concat(esc(kit.episode.mode), " · ").concat(activity, " of ").concat(kit.episode.items.length, '</p>\n      <h2 id="episode-stop-title">').concat(esc(kit.episode.topic), '</h2>\n      <p class="notr">').concat(esc(item.context || ""), '</p><p class="notr"><strong>').concat(esc(item.text), "</strong></p>"), '\n      <button class="btn small ghost" data-episode-listen>').concat(icon("volume", 18), " Listen</button>\n      ").concat(item.format === "writing" ? this.draftForm("Check that the draft fits the prompt. It stays in this activity.") : '<div class="skill-choices notr '.concat(kit.episode.early && item.choices.every((label) => hasPic(label)) ? "pic-choices" : "", '">').concat(shuffle(item.choices.slice()).map((label, index) => '<button class="btn ghost" data-episode-choice="'.concat(index, '" data-label="').concat(esc(label), '" aria-label="').concat(esc(label), '">').concat(kit.episode.early && hasPic(label) ? pic(label, 72) + picCap(label) : esc(label), "</button>")).join(""), '</div><p data-episode-feedback aria-live="polite"></p>'), '\n      <button class="btn small ghost" data-episode-exit>Leave episode</button></div>');
+    panel.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="episode-stop-title">\n      '.concat(early ? '<h2 id="episode-stop-title" class="early-q notr">'.concat(esc(item.text), "</h2>") : '<p class="episode-kicker">'.concat(esc(opts.kicker || kit.episode.mode + " · " + activity + " of " + kit.episode.items.length), '</p>\n      <h2 id="episode-stop-title">').concat(esc(kit.episode.topic), '</h2>\n      <p class="notr">').concat(esc(item.context || ""), '</p><p class="notr"><strong>').concat(esc(item.text), "</strong></p>"), '\n      <button class="btn small ghost" data-episode-listen>').concat(icon("volume", 18), " Listen</button>\n      ").concat(item.format === "writing" ? this.draftForm("Check that the draft fits the prompt. It stays in this activity.") : '<div class="skill-choices notr '.concat(kit.episode.early && item.choices.every((label) => hasPic(label)) ? "pic-choices" : "", '">').concat(shuffle(item.choices.slice()).map((label, index) => '<button class="btn ghost" data-episode-choice="'.concat(index, '" data-label="').concat(esc(label), '" aria-label="').concat(esc(label), '">').concat(kit.episode.early && hasPic(label) ? pic(label, 72) + picCap(label) : esc(label), "</button>")).join(""), '</div><p data-episode-feedback aria-live="polite"></p>'), '\n      <button class="btn small ghost" data-episode-exit>').concat(esc(opts.leaveLabel || "Leave episode"), "</button></div>");
     root.appendChild(panel);
     kit.body.inert = true;
     const leave = () => {
       panel.remove();
       kit.body.inert = false;
-      HK.leave();
+      if (opts.onLeave) opts.onLeave();
+      else HK.leave();
     };
     panel.onGameBack = leave;
     $("[data-episode-exit]", panel).onclick = leave;
@@ -89,10 +90,15 @@ const EpisodePlay = {
         advance();
         return;
       }
+      const wrongs = panel._wrongs = (panel._wrongs || 0) + 1;
       independent = false;
       btn.disabled = true;
       Sfx.bad();
       FX.shake(btn);
+      if (wrongs === 2 && kit.episode.domain === "Mathematics" && typeof MathHelp !== "undefined") {
+        const steps = MathHelp.explain([item.context, item.text].filter(Boolean).join(" "), item.answer, early ? "early" : MathHelp.tier(kit.child), item.choices);
+        if (steps) MathHelp.show($(".modal", panel), steps);
+      }
       if (early) speak("Try again");
       else $("[data-episode-feedback]", panel).textContent = "Look at the clues and try another answer.";
     });

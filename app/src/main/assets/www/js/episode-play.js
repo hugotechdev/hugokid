@@ -34,22 +34,22 @@ const EpisodePlay = {
     return `<form class="episode-draft" data-episode-draft><label>My draft<textarea maxlength="500" rows="3" required></textarea></label>
       <p>${esc(text)}</p><p role="status" aria-live="polite"></p><button class="btn block" type="submit">Continue with my draft</button></form>`;
   },
-  ask(kit, item, activity, done) {
+  ask(kit, item, activity, done, opts = {}) {
     const root = kit.el;
     const panel = document.createElement('section');
     const early=!!kit.episode.early;
     panel.className='overlay episode-stop'+(early?' early-stop':'');
     panel.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="episode-stop-title">
-      ${early ? `<h2 id="episode-stop-title" class="early-q notr">${esc(item.text)}</h2>` : `<p class="episode-kicker">${esc(kit.episode.mode)} · ${activity} of ${kit.episode.items.length}</p>
+      ${early ? `<h2 id="episode-stop-title" class="early-q notr">${esc(item.text)}</h2>` : `<p class="episode-kicker">${esc(opts.kicker || kit.episode.mode + ' · ' + activity + ' of ' + kit.episode.items.length)}</p>
       <h2 id="episode-stop-title">${esc(kit.episode.topic)}</h2>
       <p class="notr">${esc(item.context || '')}</p><p class="notr"><strong>${esc(item.text)}</strong></p>`}
       <button class="btn small ghost" data-episode-listen>${icon('volume',18)} Listen</button>
       ${item.format==='writing' ? this.draftForm('Check that the draft fits the prompt. It stays in this activity.') :
         `<div class="skill-choices notr ${kit.episode.early && item.choices.every(label=>hasPic(label)) ? 'pic-choices' : ''}">${shuffle(item.choices.slice()).map((label,index)=>`<button class="btn ghost" data-episode-choice="${index}" data-label="${esc(label)}" aria-label="${esc(label)}">${kit.episode.early && hasPic(label) ? pic(label,72)+picCap(label) : esc(label)}</button>`).join('')}</div><p data-episode-feedback aria-live="polite"></p>`}
-      <button class="btn small ghost" data-episode-exit>Leave episode</button></div>`;
+      <button class="btn small ghost" data-episode-exit>${esc(opts.leaveLabel || 'Leave episode')}</button></div>`;
     root.appendChild(panel);
     kit.body.inert=true;
-    const leave=()=>{ panel.remove(); kit.body.inert=false; HK.leave(); };
+    const leave=()=>{ panel.remove(); kit.body.inert=false; if (opts.onLeave) opts.onLeave(); else HK.leave(); };
     panel.onGameBack=leave;
     $('[data-episode-exit]',panel).onclick=leave;
     const spoken=[item.context,item.text].filter(Boolean).join(' ');
@@ -70,8 +70,14 @@ const EpisodePlay = {
         advance();
         return;
       }
+      const wrongs=(panel._wrongs=(panel._wrongs||0)+1);
       independent=false;
       btn.disabled=true; Sfx.bad(); FX.shake(btn);
+      /* Two wrong answers on a maths question: Nuru shows how to work it out. */
+      if (wrongs===2 && kit.episode.domain==='Mathematics' && typeof MathHelp!=='undefined') {
+        const steps=MathHelp.explain([item.context,item.text].filter(Boolean).join(' '),item.answer,early?'early':MathHelp.tier(kit.child),item.choices);
+        if (steps) MathHelp.show($('.modal',panel),steps);
+      }
       if (early) speak('Try again');
       else $('[data-episode-feedback]',panel).textContent='Look at the clues and try another answer.';
     });

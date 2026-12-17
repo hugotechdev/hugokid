@@ -1,22 +1,3 @@
-var __defProp = Object.defineProperty;
-var __defProps = Object.defineProperties;
-var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
-var __getOwnPropSymbols = Object.getOwnPropertySymbols;
-var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __propIsEnum = Object.prototype.propertyIsEnumerable;
-var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __spreadValues = (a, b) => {
-  for (var prop in b || (b = {}))
-    if (__hasOwnProp.call(b, prop))
-      __defNormalProp(a, prop, b[prop]);
-  if (__getOwnPropSymbols)
-    for (var prop of __getOwnPropSymbols(b)) {
-      if (__propIsEnum.call(b, prop))
-        __defNormalProp(a, prop, b[prop]);
-    }
-  return a;
-};
-var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 const Curriculum = (() => {
   const { skills, pools, domains } = CurriculumContent;
   const games = {
@@ -101,19 +82,8 @@ const Curriculum = (() => {
     const step = (level - 1) % span;
     return { skill, step, count: [3, 4, 4, 5, 5, 6][step], title: skill.title + " · " + ["Discover", "Recognise", "Choose", "Apply", "Check", "Challenge"][step] };
   }
-  function nextRoute(name, params) {
-    var _a;
-    const id = name === "racePlay" ? "racing" : name.startsWith("g_") ? name.slice(2) : "";
-    if (!Object.prototype.hasOwnProperty.call(games, id)) return null;
-    const child = Store.active();
-    if (!child || Net.accessScreen() || HK.startingAccess) return null;
-    const progress = id === "racing" ? raceData(child).unlocked : GK.prog(child, id).level;
-    const max = id === "racing" ? RACE_EPISODES : GAME_EPISODES;
-    const level = Math.max(1, Math.min(max, progress, Number.isInteger(params.level) ? params.level : progress));
-    const skill = skillFor(id, level);
-    if (!available(child, skill)) return { name: "skillPractice", params: { id: firstMissing(child, skill).id, game: id, level } };
-    if ((_a = state(child).episodes) == null ? void 0 : _a[id + ":" + level]) return { name, params: __spreadProps(__spreadValues({}, params), { level }) };
-    return { name: "skillPractice", params: { id: skill.id, game: id, level } };
+  function nextRoute() {
+    return null;
   }
   function earlyYears(child) {
     if (!child) return false;

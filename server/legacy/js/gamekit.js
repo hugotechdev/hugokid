@@ -171,6 +171,38 @@ const GK = {
       });
       return true;
     }
+    let revives = 0, chanceOpen = false;
+    function secondChance(result) {
+      chanceOpen = true;
+      kit.paused = true;
+      const item = episode.items[revives % episode.items.length];
+      revives++;
+      const giveUp = () => {
+        chanceOpen = false;
+        results(result);
+      };
+      speak("Oh no! Answer one question to keep playing.");
+      const box = modal(el, {
+        iconName: "nuru",
+        title: "Keep playing?",
+        text: "Answer one question and carry on from here.",
+        buttons: [
+          { label: "Answer to continue", icon: "play", onClick: () => EpisodePlay.ask(kit, item, revives, (independent) => {
+            chanceOpen = false;
+            if (independent) kit.addCoins(1);
+            Sfx.good();
+            speak("Well done! Keep going.");
+            kit.revive();
+            kit.paused = false;
+          }, { kicker: "Second chance", leaveLabel: "End the game", onLeave: giveUp }) },
+          { label: "End the game", cls: "ghost", onClick: giveUp }
+        ]
+      });
+      if (box) box.onGameBack = () => {
+        box.remove();
+        giveUp();
+      };
+    }
     let pendingResult;
     function finishPending() {
       if (completedStops >= episode.items.length) results(pendingResult);
@@ -210,23 +242,14 @@ const GK = {
         return ended || disposed;
       },
       episode,
-      curriculumProgress(ratio) {
-        if (!episode.direct && completedStops < Math.min(2, Math.floor(ratio * 3))) {
-          let resume2;
-          const waiting = new Promise((resolve) => {
-            resume2 = resolve;
-          });
-          if (learningStop(resume2)) return waiting;
-        }
+      /* Play first: action games no longer stop for questions while the child is playing. */
+      curriculumProgress() {
       },
+      /* A game that can bring the player back sets kit.revive = () => { ...one more life... }. */
+      revive: null,
       finish(result = {}) {
-        if (ended || disposed || finishing) return;
-        if (result.won !== false && !episode.direct && completedStops < episode.items.length) {
-          finishing = true;
-          pendingResult = result;
-          if (!stopOpen) finishPending();
-          return;
-        }
+        if (ended || disposed || finishing || chanceOpen) return;
+        if (result.won === false && typeof kit.revive === "function" && revives < 2 && episode.items.length) return secondChance(result);
         results(result);
       },
       cleanup() {
@@ -315,6 +338,7 @@ const GK = {
         kit.paused = false;
       };
     };
+    GK.current = kit;
     return kit;
   },
   quiz(kit, { total = 8, make, render, cols = 2, explainAnswer = false, fixedTotal = false }) {

@@ -57,19 +57,9 @@ const Curriculum = (() => {
     const step = (level-1)%span;
     return {skill,step,count:[3,4,4,5,5,6][step],title:skill.title + ' · ' + ['Discover','Recognise','Choose','Apply','Check','Challenge'][step]};
   }
-  function nextRoute(name,params) {
-    const id = name==='racePlay' ? 'racing' : name.startsWith('g_') ? name.slice(2) : '';
-    if (!Object.prototype.hasOwnProperty.call(games,id)) return null;
-    const child = Store.active();
-    if (!child || Net.accessScreen() || HK.startingAccess) return null;
-    const progress = id==='racing' ? raceData(child).unlocked : GK.prog(child,id).level;
-    const max = id==='racing' ? RACE_EPISODES : GAME_EPISODES;
-    const level = Math.max(1,Math.min(max,progress,Number.isInteger(params.level) ? params.level : progress));
-    const skill = skillFor(id,level);
-    if (!available(child,skill)) return {name:'skillPractice',params:{id: firstMissing(child,skill).id, game:id, level}};
-    if (state(child).episodes?.[id+':'+level]) return {name,params:{...params,level}};
-    return {name:'skillPractice',params:{id:skill.id,game:id,level}};
-  }
+  /* Games open straight away. Questions come as a second chance after the child loses
+     (see GK.frame), not as a lesson the child must finish before playing. */
+  function nextRoute() { return null; }
   /* Ages 3–6 (Baby Class to Pre-Unit, toddler and beginner modes) are pre-readers. */
   function earlyYears(child) {
     if (!child) return false;

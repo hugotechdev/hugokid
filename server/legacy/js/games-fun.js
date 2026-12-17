@@ -252,6 +252,11 @@ HK.screens.g_runner = (el, p) => {
   };
   window.addEventListener("keydown", key);
   speak("Tap the screen to jump");
+  kit.revive = () => {
+    S.hearts = Math.max(1, Math.min(2, hearts0));
+    S.inv = 2.5;
+    S.obs = S.obs.filter((o) => o.t === "coin" || o.x > px() + 260);
+  };
   const stop = loopRun((dt) => {
     if (!kit.paused && !kit.ended) {
       S.t += dt;
@@ -635,6 +640,12 @@ HK.screens.g_pilot = (el, p) => {
   speak("Hold the screen to go up, release to go down. Fly through the rings");
   for (let k = 0; k < 7; k++) S.clouds.push({ x: Math.random() * (C.W + 200), y: 40 + Math.random() * C.H * 0.75, s: 0.5 + Math.random() * 0.9, front: k > 4 });
   const planeX = () => C.W * 0.26;
+  kit.revive = () => {
+    S.hearts = 2;
+    S.inv = 2.5;
+    S.birds = S.birds.filter((b) => b.x > planeX() + 220);
+    S.hold = false;
+  };
   const stop = loopRun((dt) => {
     if (!kit.paused && !kit.ended) {
       S.t += dt;
