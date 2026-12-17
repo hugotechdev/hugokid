@@ -162,7 +162,7 @@ const GK = {
           { label: 'End the game', cls: 'ghost', onClick: giveUp },
         ],
       });
-      if (box) box.onGameBack = () => { box.remove(); giveUp(); };
+      if (box) { box.classList.add('chance-box'); box.onGameBack = () => { box.remove(); giveUp(); }; }
     }
     let pendingResult;
     function finishPending() {
