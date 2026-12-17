@@ -30,16 +30,17 @@ HK.screens.welcome = (el) => {
         <div class="mark"><img class="book" src="img/logo-book.webp" alt=""><img class="star" src="img/logo-star.webp" alt=""></div>
         <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
       </div>
-      <p class="w-mobile-lead">Fun games, lessons and homework that build your child's skills.</p>
       <div class="actions">
         <button class="btn block blue" id="parent">${icon('users', 20)} Create a parent account</button>
         <button class="btn block navy" id="school">${icon('build', 20)} School or teacher</button>
-        <button class="link-btn" id="login">Already have an account? <b>Sign in</b></button>
-        ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>
-        <p class="w-devices">Android · iPhone · Smart TV · Computer</p>` : ''}
+        <button class="btn block w-signin" id="login">${icon('key', 20)} Sign in</button>
+        ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>` : ''}
       </div>
-      <p class="w-trust">No adverts. Progress is kept on every device.</p>
-      ${IS_WEB ? '<a class="w-about" href="/kids-games">About HUGO KID</a>' : ''}
+      ${IS_WEB ? `<a class="w-about" href="/kids-games">
+        <span class="w-about-pics" aria-hidden="true"><img src="img/safari/twiga.webp" alt=""><img src="img/safari/simba.webp" alt=""><img src="img/safari/nuru.webp" alt=""></span>
+        <span class="w-about-txt">About HUGO KID</span>
+        ${icon('chevR', 18)}
+      </a>` : ''}
     </section>
   </div>`;
   $('#parent', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'parent', tab: 'register' }); };

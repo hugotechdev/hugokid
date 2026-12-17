@@ -1494,15 +1494,7 @@
   align-items: center;
 }
 .welcome .hk-logo {
-  margin-bottom: 14px;
-}
-.welcome .w-mobile-lead {
-  margin: 0 0 22px;
-  max-width: 300px;
-  text-align: center;
-  color: var(--navy-2);
-  font-size: 15.5px;
-  line-height: 1.45;
+  margin-bottom: 28px;
 }
 .welcome .actions {
   gap: 11px;
@@ -1525,23 +1517,51 @@
   font-weight: 500;
   padding: 8px;
 }
-.welcome .w-devices {
-  margin: -2px 0 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 12.5px;
-  letter-spacing: .2px;
-}
-.welcome .w-trust {
-  margin: 16px 0 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
+.welcome .w-signin {
+  background: #fff;
+  color: var(--navy);
+  border: 2px solid var(--navy);
+  box-shadow: none;
 }
 .welcome .w-about {
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 13px;
+  margin-top: 18px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 18px;
+  background: #FFF1CC;
+  color: var(--navy);
+  text-decoration: none;
+  font: 700 15px var(--font-head);
+  transition: transform .15s, background .15s;
+}
+.welcome .w-about:hover {
+  background: #FFE7A8;
+  transform: translateY(-1px);
+}
+.welcome .w-about-pics {
+  display: flex;
+  flex: none;
+}
+.welcome .w-about-pics img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #FFF1CC;
+  object-fit: contain;
+}
+.welcome .w-about-pics img + img {
+  margin-left: -12px;
+}
+.welcome .w-about-txt {
+  flex: 1;
+}
+.welcome .w-about svg {
+  flex: none;
+  opacity: .7;
 }
 @media (min-width: 900px) {
   body:has(#app.is-welcome)::after {
@@ -1679,9 +1699,6 @@
   }
   .welcome .w-card .actions {
     max-width: 350px;
-  }
-  .welcome .w-mobile-lead {
-    display: none;
   }
   .welcome .hk-logo {
     margin-block: 0 26px;
