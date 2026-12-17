@@ -365,6 +365,11 @@ body.is-adult .set-chips .chip.on {
 .set-row > .ic:last-child {
   color: #A3ADBF;
 }
+.set-wrap {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
 .set-foot {
   text-align: center;
   font-size: 12px;

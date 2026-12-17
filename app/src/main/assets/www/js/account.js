@@ -36,16 +36,18 @@ HK.screens.welcome = (el) => {
         <button class="btn block w-signin" id="login">Sign in</button>
         ${IS_WEB ? `<a class="btn block w-get" href="/download"><span class="w-get-ic">${icon('download', 16)}</span>Get the app</a>` : ''}
       </div>
-      ${IS_WEB ? `<a class="w-about" href="/kids-games">
+      ${`<a class="w-about" href="/kids-games" id="about-app">
         <span class="w-about-pics" aria-hidden="true"><img src="img/safari/twiga.webp" alt=""><img src="img/safari/simba.webp" alt=""><img src="img/safari/nuru.webp" alt=""></span>
         <span class="w-about-txt">About HUGO KID</span>
         ${icon('chevR', 18)}
-      </a>` : ''}
+      </a>`}
     </section>
   </div>`;
   $('#parent', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'parent', tab: 'register' }); };
   $('#school', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'school', tab: 'register' }); };
   $('#login', el).onclick = () => { Sfx.tap(); HK.go('acctAuth', { kind: 'any', tab: 'login' }); };
+  /* Inside the Android app the About page opens in the phone's browser. */
+  if (!IS_WEB && window.HugoNative?.openUrl) $('#about-app', el).onclick = (e) => { e.preventDefault(); Sfx.tap(); HugoNative.openUrl(Net.base() + '/kids-games'); };
 };
 
 HK.screens.acctAuth = (el, p) => {

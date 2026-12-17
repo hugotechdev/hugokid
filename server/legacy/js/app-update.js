@@ -41,7 +41,7 @@ const AppUpdate = {
     if (Date.now() - (+localStorage.getItem(key) || 0) < 24 * 36e5) return;
     if (document.querySelector(".overlay")) return;
     const managed = this.learningModeOn() && Net.role() !== "parent";
-    modal(null, {
+    const ov = modal(document.body, {
       iconName: "nuru",
       title: "A new version of HUGO KID is ready",
       text: (info.versionName ? "Version ".concat(info.versionName) : "This version") + " brings new lessons and fixes. Updating takes about a minute and keeps all progress.",
@@ -53,6 +53,7 @@ const AppUpdate = {
         { label: "Later", cls: "ghost", onClick: () => localStorage.setItem(key, Date.now()) }
       ]
     });
+    ov.classList.add("top-overlay");
   },
   /* Card at the top of the parent area while an update is waiting. */
   card() {
@@ -63,27 +64,37 @@ const AppUpdate = {
     $$("[data-app-update]", root).forEach((b) => b.onclick = () => this.start());
   },
   start() {
-    var _a;
     if (!this.info) return;
-    (_a = this.overlay) == null ? void 0 : _a.remove();
+    this.panel();
+    HugoNative.installUpdate(Net.base() + "/download/HUGO-KID.apk", this.info.sha256);
+  },
+  /* The progress window. It also opens by itself when Android carries on an update after a restart. */
+  panel() {
+    var _a;
+    if ((_a = this.overlay) == null ? void 0 : _a.isConnected) return this.overlay;
+    document.querySelectorAll(".overlay.top-overlay").forEach((o) => o.remove());
     const ov = document.createElement("div");
-    ov.className = "overlay";
+    ov.className = "overlay top-overlay";
     ov.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="Updating HUGO KID">\n      <div style="display:flex;justify-content:center">'.concat(mascot("nuru", 90), '</div>\n      <h2>Updating HUGO KID</h2>\n      <p id="update-text">Downloading…</p>\n      <div class="result-track" style="margin:14px 0 4px"><span id="update-bar" style="width:0%"></span></div>\n      <div class="btn-row" style="flex-direction:column;gap:12px;margin-top:14px"><button class="btn block ghost" id="update-close">Close</button></div></div>');
-    document.getElementById("app").appendChild(ov);
+    document.body.appendChild(ov);
     ov.querySelector("#update-close").onclick = () => {
       ov.remove();
       this.overlay = null;
     };
     this.overlay = ov;
-    HugoNative.installUpdate(Net.base() + "/download/HUGO-KID.apk", this.info.sha256);
+    return ov;
   },
   /* Called by Android while it downloads and installs. */
   status(state, detail) {
-    const ov = this.overlay;
+    const ov = state === "error" ? this.overlay : this.panel();
     const text = ov == null ? void 0 : ov.querySelector("#update-text"), bar = ov == null ? void 0 : ov.querySelector("#update-bar");
+    if (state === "resume") {
+      if (text) text.textContent = "Carrying on with the update…";
+      return;
+    }
     if (state === "progress") {
       if (bar) bar.style.width = detail + "%";
-      if (text) text.textContent = "Downloading… ".concat(detail, "%");
+      if (text) text.textContent = detail >= 100 ? "Checking the update…" : "Downloading… ".concat(detail, "%");
       return;
     }
     if (state === "installing") {

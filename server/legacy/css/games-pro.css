@@ -1882,3 +1882,7 @@
   color: var(--muted);
   font-size: 14px;
 }
+.overlay.top-overlay {
+  position: fixed;
+  z-index: 9000;
+}

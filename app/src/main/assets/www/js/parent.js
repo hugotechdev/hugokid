@@ -310,10 +310,7 @@ HK.screens.parentHome = (el, p) => {
     if (t === 'hw') renderHw(body);
     if (t === 'set') {
       renderSettings(body);
-      if (Net.token()) {
-        body.insertAdjacentHTML('beforeend', `<div class="set-group">Account</div><button class="set-row" id="signout2" style="--acc:#E0476B"><span class="set-ic">${icon('logout', 20)}</span><span class="grow"><b>Sign out</b><small>${esc(Net.acct()?.user?.email || '')}</small></span></button>`);
-        $('#signout2', body).onclick = signOut;
-      }
+      const so2 = $('#signout2', body); if (so2) so2.onclick = signOut;
     }
     if (t === 'school') renderParentSchool(body);
     if (t === 'kids' || t === 'set') {
@@ -448,7 +445,7 @@ HK.screens.parentHome = (el, p) => {
         <div class="chips set-chips" id="${id}" style="--n:${Math.min(3, (chips.match(/class="chip/g) || []).length) === 3 && (chips.match(/class="chip/g) || []).length === 4 ? 4 : Math.min(3, (chips.match(/class="chip/g) || []).length)}">${chips}</div>
       </div>`;
     const row = (id, acc, ic, title, sub) => `<button class="set-row" id="${id}" style="--acc:${acc}"><span class="set-ic">${icon(ic, 20)}</span><span class="grow"><b>${title}</b>${sub ? `<small id="${id}-sub">${sub}</small>` : ''}</span>${icon('chevR', 20)}</button>`;
-    body.innerHTML = `
+    body.innerHTML = `<div class="set-wrap">
       <div class="set-group">Time and games</div>
       ${setCard('#1EA7F0', 'game', "Daily game time", "When it runs out, games close. The child can earn extra minutes by doing homework well.", 'lim', opt([10, 15, 20, 30, 45, 60], s.gameLimitMin, v => v + ' dk'))}
       ${setCard('#E0A100', 'gift', 'Zawadi ya homework', "Extra game minutes when you approve their homework.", 'bon', opt([0, 5, 10, 15], s.bonusMin, v => v ? '+' + v + ' dk' : 'Hapana'))}
@@ -461,9 +458,10 @@ HK.screens.parentHome = (el, p) => {
       <div class="set-group">Account</div>
       <div class="card set-list">
         ${row('chpin', '#F65B4F', 'key', Store.parent()?.pinHash ? 'Change parent PIN' : 'Set up parent PIN', '')}
-        ${row('terms', '#6B778C', 'file', 'Masharti na Faragha', '')}
+        ${row('terms', '#6B778C', 'file', 'Terms and Privacy', '')}
+        ${Net.token() ? `<button class="set-row" id="signout2" style="--acc:#E0476B"><span class="set-ic">${icon('logout', 20)}</span><span class="grow"><b>Sign out</b><small>${esc(Net.acct()?.user?.email || '')}</small></span>${icon('chevR', 20)}</button>` : ''}
       </div>
-      <p class="set-foot">HUGO KID 2.3 · Learn, Play, Grow<br>HUGO TECH · info@hugotech.co.tz</p>`;
+      <p class="set-foot">HUGO KID ${esc(typeof WebUpdate !== 'undefined' ? WebUpdate.mine : '')} · Learn, Play, Grow<br>HUGO TECH · info@hugotech.co.tz</p></div>`;
 
     const bind = (id, key, num) => $$('#' + id + ' .chip', body).forEach(b => b.onclick = () => {
       Sfx.tap();

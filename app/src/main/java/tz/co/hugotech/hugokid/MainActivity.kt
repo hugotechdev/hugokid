@@ -180,6 +180,8 @@ class MainActivity : AppCompatActivity() {
                 pageReady = true
                 pendingRoute?.let { sendRoute(it.first, it.second) }
                 pendingRoute = null
+                /* The app may have been restarted while the parent was in Settings allowing installs. */
+                web.postDelayed({ resumePendingUpdate() }, 1500)
             }
         }
 
@@ -394,6 +396,7 @@ class MainActivity : AppCompatActivity() {
         }
         applyManagedLearningMode()
         if (pageReady) web.evaluateJavascript("window.HK && HK.onResume && HK.onResume()", null)
+        if (pageReady) resumePendingUpdate()
     }
 
     override fun onPause() {
@@ -469,12 +472,71 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { web.evaluateJavascript("window.HK_onUpdate && window.HK_onUpdate('$state', $value)", null) }
     }
 
+    /* ----- App update -----
+       The update waits in the app's own storage while the parent turns on "Install unknown apps".
+       Android often restarts the app when that switch changes, so the pending update is kept in
+       preferences and carries on by itself when HUGO KID opens again. */
+    private val updatePrefs get() = getSharedPreferences("hk_update", Context.MODE_PRIVATE)
+    private var updateRunning = false
+
+    private fun canInstall(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+
+    private fun updateFile(): File = File(File(cacheDir, "updates").apply { mkdirs() }, "HUGO-KID.apk")
+
+    private fun sha256Of(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun startUpdate(url: String, sha256: String) {
+        updatePrefs.edit().putString("url", url).putString("sha", sha256).apply()
+        if (!canInstall()) { askInstallPermission(); return }
+        if (updateRunning) return
+        updateRunning = true
+        Thread {
+            try { downloadAndInstall(url, sha256) } finally { updateRunning = false }
+        }.start()
+    }
+
+    private fun askInstallPermission() {
+        updatePrefs.edit().putBoolean("asked", true).apply()
+        pauseForSetup(5)
+        startSafely(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        updateStatus("permission", "Turn on \"Allow from this source\" for HUGO KID, then come back. The update carries on by itself.")
+    }
+
+    private fun resumePendingUpdate() {
+        val url = updatePrefs.getString("url", null) ?: return
+        val sha = updatePrefs.getString("sha", null) ?: return
+        if (updateRunning) return
+        if (!canInstall()) {
+            if (updatePrefs.getBoolean("asked", false)) {
+                updatePrefs.edit().clear().apply()
+                updateStatus("error", "Installing updates is still off. Tap Update and turn on \"Allow from this source\" for HUGO KID.")
+            }
+            return
+        }
+        updatePrefs.edit().putBoolean("asked", false).apply()
+        updateStatus("resume", 0)
+        startUpdate(url, sha)
+    }
+
     /* Downloads the new APK into the app's own storage, checks it is exactly the published file,
        then hands it to Android's installer. Android itself refuses it unless it is signed with the same key. */
     private fun downloadAndInstall(url: String, sha256: String) {
-        val dir = File(cacheDir, "updates").apply { mkdirs() }
-        val file = File(dir, "HUGO-KID.apk")
+        val file = updateFile()
         try {
+            if (file.exists() && sha256Of(file) == sha256) {
+                updateStatus("progress", 100)
+                runOnUiThread { openInstaller(file) }
+                return
+            }
+            file.delete()
             val conn = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
             conn.connectTimeout = 15000
             conn.readTimeout = 30000
@@ -507,6 +569,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { openInstaller(file) }
         } catch (e: Exception) {
             file.delete()
+            updatePrefs.edit().clear().apply()
             updateStatus("error", e.message ?: "The update could not be downloaded.")
         }
     }
@@ -516,19 +579,16 @@ class MainActivity : AppCompatActivity() {
     } catch (e: Exception) { false }
 
     private fun openInstaller(file: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            pauseForSetup(5)
-            startSafely(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            updateStatus("permission", "Allow HUGO KID to install updates, then come back and tap Update again.")
-            return
-        }
+        if (!canInstall()) { askInstallPermission(); return }
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         val install = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         pauseForSetup(5)
-        if (startSafely(install)) updateStatus("installing", "Follow the steps on the screen to finish the update.")
+        /* The installer has it now; if the parent cancels, tapping Update again reuses the downloaded file. */
+        updatePrefs.edit().clear().apply()
+        if (startSafely(install)) updateStatus("installing", "Tap Update on the next screen. HUGO KID opens again when it is done.")
         else updateStatus("error", "Android could not open the installer.")
     }
 
@@ -554,7 +614,7 @@ class MainActivity : AppCompatActivity() {
                 updateStatus("error", "This update link is not valid.")
                 return
             }
-            Thread { downloadAndInstall(url, sha256) }.start()
+            runOnUiThread { startUpdate(url, sha256) }
         }
 
         /* Open PDFs and external links. */

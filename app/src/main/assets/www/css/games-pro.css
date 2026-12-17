@@ -327,3 +327,5 @@
 .ai-key-row .field{flex:1;font-family:ui-monospace,Menlo,monospace}
 .ai-adv{margin-top:10px}
 .ai-adv summary{cursor:pointer;color:var(--muted);font-size:14px}
+
+.overlay.top-overlay{position:fixed;z-index:9000}
