@@ -31,9 +31,9 @@ HK.screens.welcome = (el) => {
         <img class="word" src="img/logo-word.webp" alt="HUGO KID - Learn, Play, Grow">
       </div>
       <div class="actions">
-        <button class="btn block blue" id="parent">${icon('users', 20)} Create a parent account</button>
-        <button class="btn block navy" id="school">${icon('build', 20)} School or teacher</button>
-        <button class="btn block w-signin" id="login">${icon('key', 20)} Sign in</button>
+        <button class="btn block blue" id="parent">Create a parent account</button>
+        <button class="btn block navy" id="school">School or teacher</button>
+        <button class="btn block w-signin" id="login">Sign in</button>
         ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>` : ''}
       </div>
       ${IS_WEB ? `<a class="w-about" href="/kids-games">

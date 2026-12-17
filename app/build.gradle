@@ -11,8 +11,8 @@ android {
         applicationId "tz.co.hugotech.hugokid"
         minSdk 26
         targetSdk 34
-        versionCode 79
-        versionName "2.10.28"
+        versionCode 80
+        versionName "2.10.29"
     }
 
     /* The release APK is built unsigned here; the GitHub workflow aligns and signs it with apksigner (v1 + v2 + v3). */

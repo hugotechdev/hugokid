@@ -1,6 +1,6 @@
 {
  "js/about.js": "7b97021c39646f814c0c7daaf86e7c4c697b4fcd8ba4e2d0ab83e58033219c90",
- "js/account.js": "eefc0a5f3a215f6a7f38142b5af88b7a29b984f3a9e4e1775ab8a33800924088",
+ "js/account.js": "4c6658f22d6f6cbb699e3199f5360c3da66012a77db90809f8b2963db679598d",
  "js/adventures.js": "54c2ca41f1f94309c0e855571271f4da8ad92e94ece354d172b711d87cd6659c",
  "js/ai-studio.js": "c9f23efccb4e957fdc54ccb2602a2a4d0c8374d4a439a4121a7e1072064e4f7e",
  "js/ai.js": "a27276c6e62c60444d22dbcdb6cea910f0c00c6900aafc6b86f9f5fe71ec77ff",
@@ -65,7 +65,7 @@
  "css/episodes.css": "ac1603067480ea5dcf8c097211008acd00ee7fe2a90116fe678f68c3cad2e356",
  "css/games-pro.css": "eb51d721f7d0c2148430ebfad73a6f02cea9cb5ee88f3af66d557f1b57b65806",
  "css/jungle-quest.css": "2a713f5f63cd303087b7aae22136c96c7beef53338c3490377225ffff37522f0",
- "css/safari.css": "ce9e444f22ed4e3438e343eb17dfb3abd5530cf5c8b964daea6b74b3fdc1490b",
+ "css/safari.css": "c94f03335234f566480a96760276beb04dd65ba1c31f5f76acde97aa027f9091",
  "css/salad-story.css": "bb0bd7f6b62f623f743ca896c51707d0b8bb7f4e76e8e5a96d102b315b541d95",
  "css/style.css": "b908e1994acabc389931da444c976e22c0f170d28e56da703b0d8d48cf187f9a",
  "css/tv.css": "306863b37560005b26d3c5b71a58c3ec7114c6ce3ff0ab1debb0399c2b186f5c"
