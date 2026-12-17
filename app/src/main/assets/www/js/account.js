@@ -34,7 +34,7 @@ HK.screens.welcome = (el) => {
         <button class="btn block blue" id="parent">Create a parent account</button>
         <button class="btn block navy" id="school">School or teacher</button>
         <button class="btn block w-signin" id="login">Sign in</button>
-        ${IS_WEB ? `<a class="btn block ghost w-get" href="/download">${icon('download', 20)} Get the app</a>` : ''}
+        ${IS_WEB ? `<a class="btn block w-get" href="/download"><span class="w-get-ic">${icon('download', 16)}</span>Get the app</a>` : ''}
       </div>
       ${IS_WEB ? `<a class="w-about" href="/kids-games">
         <span class="w-about-pics" aria-hidden="true"><img src="img/safari/twiga.webp" alt=""><img src="img/safari/simba.webp" alt=""><img src="img/safari/nuru.webp" alt=""></span>

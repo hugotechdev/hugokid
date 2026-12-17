@@ -667,14 +667,27 @@
 .welcome .actions .btn svg { flex: none; }
 /* Buttons hug their words and sit centred, instead of stretching across the card. */
 .welcome .actions { align-items: center; }
-.welcome .actions .btn.block { width: auto; padding-inline: 28px; }
-.welcome .w-get { text-decoration: none; color: var(--navy); }
+.welcome .actions .btn.block { width: auto; min-height: 0; padding: 11px 22px; font-size: 15px; border-radius: 14px; }
+.welcome .actions { gap: 10px; }
+.welcome .w-get { position: relative; overflow: hidden; text-decoration: none; color: #fff; border: 0; padding: 6px 20px 6px 7px !important;
+  background: linear-gradient(135deg, #12B886 0%, #0F9F84 45%, #0B7FA8 100%); background-size: 200% 200%;
+  box-shadow: 0 10px 22px -10px rgba(15, 159, 132, .75); animation: wGetGlow 2.8s ease-in-out infinite, wGetShift 6s ease-in-out infinite; }
+.welcome .w-get-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
+.welcome .w-get-ic svg { animation: wGetDrop 1.6s ease-in-out infinite; }
+.welcome .w-get::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); animation: wGetShine 3.2s ease-in-out infinite; }
+.welcome .w-get:hover { box-shadow: 0 14px 28px -10px rgba(15, 159, 132, .85); }
+@keyframes wGetDrop { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(3px); } 40% { transform: translateY(-1px); } }
+@keyframes wGetShine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+@keyframes wGetGlow { 0%, 100% { box-shadow: 0 10px 22px -10px rgba(15, 159, 132, .75); } 50% { box-shadow: 0 10px 30px -6px rgba(15, 159, 132, .9); } }
+@keyframes wGetShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { .welcome .w-get, .welcome .w-get-ic svg, .welcome .w-get::after { animation: none; } .welcome .w-get::after { display: none; } }
 .welcome .link-btn { color: var(--muted); font-weight: 500; padding: 8px; }
-.welcome .w-signin { background: #fff; color: var(--navy); border: 2px solid var(--navy); box-shadow: none; }
-.welcome .w-about { margin-top: 18px; width: auto; display: inline-flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 18px; background: #FFF1CC; color: var(--navy); text-decoration: none; font: 700 15px var(--font-head); transition: transform .15s, background .15s; }
+.welcome .w-signin { background: #fff; color: var(--navy); border: 2px solid var(--navy); box-shadow: none; padding-block: 9px !important; }
+.welcome .w-about { margin-top: 18px; width: auto; display: inline-flex; align-items: center; gap: 12px; padding: 7px 12px 7px 8px; border-radius: 16px; background: #FFF1CC; color: var(--navy); text-decoration: none; font: 700 14px var(--font-head); transition: transform .15s, background .15s; }
 .welcome .w-about:hover { background: #FFE7A8; transform: translateY(-1px); }
 .welcome .w-about-pics { display: flex; flex: none; }
-.welcome .w-about-pics img { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 2px solid #FFF1CC; object-fit: contain; }
+.welcome .w-about-pics img { width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 2px solid #FFF1CC; object-fit: contain; }
 .welcome .w-about-pics img + img { margin-left: -12px; }
 .welcome .w-about-txt { flex: none; padding-right: 2px; }
 .welcome .w-about svg { flex: none; opacity: .7; }
