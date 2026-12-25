@@ -42,47 +42,6 @@ function loopRun(fn) {
     cancelAnimationFrame(raf);
   };
 }
-function drawKid(ctx, x, y, r, color, t, portrait) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#FFF3E2";
-  ctx.beginPath();
-  ctx.arc(0, r * 0.08, r * 0.7, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#0D2461";
-  ctx.beginPath();
-  ctx.arc(-r * 0.25, -r * 0.05, r * 0.11, 0, 7);
-  ctx.arc(r * 0.25, -r * 0.05, r * 0.11, 0, 7);
-  ctx.fill();
-  ctx.strokeStyle = "#0D2461";
-  ctx.lineWidth = r * 0.09;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(0, r * 0.15, r * 0.3, 0.2, Math.PI - 0.2);
-  ctx.stroke();
-  if (portrait == null ? void 0 : portrait.naturalWidth) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(portrait, -r, -r, r * 2, r * 2);
-    ctx.restore();
-  }
-  const sw = Math.sin((t || 0) * 18) * r * 0.3;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = r * 0.22;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.3, r * 0.9);
-  ctx.lineTo(-r * 0.3 + sw, r * 1.35);
-  ctx.moveTo(r * 0.3, r * 0.9);
-  ctx.lineTo(r * 0.3 - sw, r * 1.35);
-  ctx.stroke();
-  ctx.restore();
-}
 const RUNNER_SHIRTS = { amani: "#0E8C8A", baraka: "#1F4FB0", juma: "#8E6223", neema: "#74508A", zuri: "#D64E43" };
 function drawRunnerKid(ctx, x, foot, size, o) {
   const s = size / 100, p = o.phase || 0, air = !!o.air;

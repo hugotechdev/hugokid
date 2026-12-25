@@ -192,10 +192,6 @@ function pic(word, size = 56) {
   return "";
 }
 const hasPic = (w) => !!pic(w);
-function picLabel(word, size = 48, label = word) {
-  const p = pic(word, size);
-  return p ? '<span class="pic-label">'.concat(p, "<span>").concat(esc(label), "</span></span>") : esc(label);
-}
 function picCaption(label) {
   const m = /^(one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(String(label));
   return m ? String(PIC_NUMS[m[1].toLowerCase()]) : String(label);

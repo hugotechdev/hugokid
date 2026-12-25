@@ -369,7 +369,6 @@ const GK = {
         kit.paused = false;
       };
     };
-    GK.current = kit;
     return kit;
   },
   quiz(kit, { total = 8, make, render, cols = 2, explainAnswer = false, fixedTotal = false }) {

@@ -163,10 +163,6 @@ function pic(word, size = 56) {
 }
 const hasPic = w => !!pic(w);
 
-function picLabel(word, size = 48, label = word) {
-  const p = pic(word, size);
-  return p ? `<span class="pic-label">${p}<span>${esc(label)}</span></span>` : esc(label);
-}
 
 /* Short caption under a picture answer: counting answers show the digit ("Three oranges" shows 3,
    the picture already shows the oranges); other words stay as they are and wrap to fit the button. */

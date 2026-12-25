@@ -277,7 +277,6 @@ const GK = {
       });
       help.onGameBack = () => { help.remove(); kit.paused = false; };
     };
-    GK.current = kit;
     return kit;
   },
 
