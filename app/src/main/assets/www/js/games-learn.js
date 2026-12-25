@@ -499,7 +499,7 @@ HK.screens.g_speak = (el, p) => {
       <p>${esc(item.context || '')}</p><h2>${esc(item.text)}</h2>
       <button class="btn small ghost" id="hear">Listen to clue</button>
       ${item.format==='writing'?EpisodePlay.draftForm('Read your sentence aloud before opening this door.'):
-        `<div class="skill-choices">${choices.map((choice,i)=>`<button class="btn ghost word-opt" data-k="${i}">${esc(choice)}</button>`).join('')}</div>
+        `<div class="skill-choices ${kit.episode.early?'pic-choices':''}">${choices.map((choice,i)=>`<button class="btn ghost word-opt" data-k="${i}" aria-label="${esc(choice)}">${kit.episode.early&&hasPic(choice)?pic(choice,64):''}<span>${esc(choice)}</span></button>`).join('')}</div>
         ${canListen?'<button class="btn small" id="mic">Say the answer</button>':''}<p id="heard" aria-live="polite"></p>`}</div>`;
     $('#hear',el).onclick=()=>speak(item.say||[item.context,item.text].filter(Boolean).join(' '));
     if (item.format==='writing') return EpisodePlay.draft(kit.body,advance);

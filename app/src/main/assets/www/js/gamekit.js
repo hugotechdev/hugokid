@@ -53,7 +53,9 @@ const GK = {
     if (/^which is the (biggest|smallest|tallest|shortest|longest|heaviest|lightest|fastest|slowest|oldest|youngest)\b/i.test(t)) return t.replace(/^(which is the \w+).*/i, '$1?');
     const plain = t.replace(/ in (Tanzania’s \w+|Tanzania|the Serengeti herds|the morning)\b/g, '');
     const parts = plain.split(/(?<=[.?!])\s+/).filter(Boolean);
-    const ask = parts.length > 1 ? parts[parts.length - 1] : plain;
+    let ask = parts.length > 1 ? parts[parts.length - 1] : plain;
+    /* "Tap its mother." needs the sentence before it to make sense. */
+    if (parts.length > 1 && /\b(its|it|they|them|this|that|he|she|his|her)\b/i.test(ask)) ask = parts.slice(-2).join(' ');
     return ask.replace(/\s+(altogether|in all|now)\?$/i, '?');
   },
   seenGame(child) {

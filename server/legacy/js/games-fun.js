@@ -222,6 +222,7 @@ const hash01 = (n) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
+const speedStart = (g) => [230, 300, 370][g] * 2.6;
 HK.screens.g_runner = (el, p) => {
   const kit = GK.frame(el, "runner", { level: p.level });
   const C = gameCanvas(kit), ctx = C.ctx;
@@ -230,7 +231,7 @@ HK.screens.g_runner = (el, p) => {
   const art = { head: FX.img("img/life/jungle-portrait-" + who.id + ".webp"), sky: FX.img("img/safari/bg-runner.webp"), tortoise: FX.img("img/safari/kobe.webp") };
   const shirt = RUNNER_SHIRTS[who.id] || kit.child.color;
   const hearts0 = kit.g === 0 ? 99 : 3;
-  const S = { y: 0, vy: 0, on: true, dist: 0, hearts: hearts0, inv: 0, obs: [], next: 520, t: 0, slow: 0, phase: 0, dustT: 0, flash: 0 };
+  const S = { y: 0, vy: 0, on: true, dist: 0, hearts: hearts0, inv: 0, obs: [], next: speedStart(kit.g), t: 0, slow: 0, phase: 0, dustT: 0, flash: 0 };
   const speed = [230, 300, 370][kit.g] + kit.level * 12;
   const LEN = 5e3 + kit.level * 600;
   const ps = FX.particles(), cam = FX.camera();
@@ -876,7 +877,10 @@ HK.screens.g_penalty = (el, p) => {
     if (kit.paused || kit.ended || changingTurn || S.anim && S.turn !== "save") return;
     const r = C.cv.getBoundingClientRect();
     const z = zoneAt(e.clientX - r.left, e.clientY - r.top);
-    if (z < 0) return;
+    if (z < 0) {
+      if (S.turn === "shoot" && !S.anim) say("Tap inside the goal to kick");
+      return;
+    }
     if (S.turn === "shoot") {
       const dive = Math.random() < keeperSkill ? z : rnd(6);
       S.anim = { kind: "shoot", target: z, dive, t: 0 };

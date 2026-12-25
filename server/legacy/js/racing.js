@@ -739,8 +739,17 @@ HK.screens.racePlay = (el, p) => {
     if (!e.isPrimary || sx == null) return;
     const dx = e.clientX - sx;
     sx = null;
-    if (Math.abs(dx) > 30) move(dx > 0 ? 1 : -1);
-    else move(e.clientX - cv.getBoundingClientRect().left < W / 2 ? -1 : 1);
+    if (Math.abs(dx) > 30) {
+      move(dx > 0 ? 1 : -1);
+      return;
+    }
+    if (S.paused || S.over) return;
+    const r = road(), x = e.clientX - cv.getBoundingClientRect().left;
+    const lane = Math.max(0, Math.min(2, Math.floor((x - r.l) / r.lw)));
+    if (lane !== S.lane) {
+      S.lane = lane;
+      Sfx.tap();
+    }
   });
   const key = (e) => {
     if (e.key === "ArrowLeft") move(-1);
