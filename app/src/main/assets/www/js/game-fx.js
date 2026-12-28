@@ -46,6 +46,128 @@ const FX = {
     return w;
   },
 
+  /* ---------- canvas: light and scenery (shared by every game) ----------
+     Everything expensive is drawn once into a small canvas and reused, so the effects stay cheap
+     on ordinary phones. FX.perf() turns the extras off by itself when a phone is struggling. */
+  _baked: new Map(),
+  bake(key, w, h, draw) {
+    w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+    const id = key + ':' + w + 'x' + h;
+    let c = this._baked.get(id);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      if (this._baked.size > 60) this._baked.delete(this._baked.keys().next().value);
+      this._baked.set(id, c);
+    }
+    return c;
+  },
+  /* Repeatable random numbers, so baked textures look the same every time. */
+  seeded(seed = 1) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  },
+  /* Frame-time watch: after two slow seconds it reports low, and the extras switch off. */
+  perf() {
+    const p = { low: this.reduced(), slow: 0 };
+    p.tick = dt => { if (p.low) return; p.slow = dt > 1 / 38 ? p.slow + dt : Math.max(0, p.slow - dt * 0.5); if (p.slow > 2) p.low = true; };
+    return p;
+  },
+  /* Soft shadows of clouds drifting over the whole scene. offset is how far the world has scrolled. */
+  cloudShadows(ctx, W, H, t, offset = 0, o = {}) {
+    const blob = this.bake('cloud-shadow', 256, 256, (g, w, h) => {
+      const rnd = this.seeded(7);
+      for (let i = 0; i < 9; i++) {
+        const x = 64 + rnd() * 128, y = 64 + rnd() * 128, r = 50 + rnd() * 40;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(20,30,55,.55)'); gr.addColorStop(1, 'rgba(20,30,55,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      }
+    });
+    const size = Math.max(W, H) * 0.75;
+    ctx.save(); ctx.globalAlpha = o.alpha ?? 0.22;
+    if (o.top != null) { ctx.beginPath(); ctx.rect(0, o.top, W, H - o.top); ctx.clip(); }
+    for (let i = 0; i < 3; i++) {
+      if (o.dir === 'x') {
+        /* Side-scrolling games: shadows slide across the ground from right to left. */
+        const span = W + size * 1.6, x = span - ((offset * 0.9 + t * 14 + i * span / 3) % span) - size;
+        ctx.drawImage(blob, x, (o.top ?? 0) + (i % 2) * size * 0.15 - size * 0.2, size, size * 0.6);
+      } else {
+        const span = H + size * 1.6, y = ((offset * 0.9 + t * 14 + i * span / 3) % span) - size;
+        const x = ((i * 0.37 + 0.1) % 1) * W - size * 0.4 + Math.sin(t * 0.07 + i) * W * 0.1;
+        ctx.drawImage(blob, x, y, size, size * 0.8);
+      }
+    }
+    ctx.restore();
+  },
+  /* Warm sunlight from the top left, a soft glare and darker corners. */
+  sunlight(ctx, W, H, o = {}) {
+    const warm = o.warm ?? 0.2;
+    const c = this.bake('sun:' + warm, W, H, (g, w, h) => {
+      const sun = g.createRadialGradient(w * 0.1, -h * 0.05, 0, w * 0.1, -h * 0.05, Math.max(w, h) * 0.9);
+      sun.addColorStop(0, `rgba(255,236,170,${warm + 0.12})`); sun.addColorStop(0.45, `rgba(255,214,140,${warm * 0.4})`); sun.addColorStop(1, 'rgba(255,214,140,0)');
+      g.fillStyle = sun; g.fillRect(0, 0, w, h);
+      const v = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.75);
+      v.addColorStop(0, 'rgba(10,18,40,0)'); v.addColorStop(1, 'rgba(10,18,40,.32)');
+      g.fillStyle = v; g.fillRect(0, 0, w, h);
+    });
+    ctx.drawImage(c, 0, 0, W, H);
+  },
+  /* Beams of light slanting through the air, slowly breathing. */
+  sunRays(ctx, W, H, t, o = {}) {
+    const c = this.bake('rays', 256, 512, (g, w, h) => {
+      g.translate(w * 0.1, 0); g.rotate(-0.35);
+      [[20, 34, .5], [80, 18, .35], [130, 46, .45], [205, 22, .3]].forEach(([x, bw, a]) => {
+        const gr = g.createLinearGradient(x, 0, x + bw, 0);
+        gr.addColorStop(0, 'rgba(255,244,200,0)'); gr.addColorStop(0.5, `rgba(255,244,200,${a})`); gr.addColorStop(1, 'rgba(255,244,200,0)');
+        g.fillStyle = gr; g.fillRect(x, -60, bw, h * 1.4);
+      });
+    });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (o.alpha ?? 0.16) * (0.75 + 0.25 * Math.sin(t * 0.6));
+    ctx.drawImage(c, -W * 0.1, -H * 0.05, W * 1.2, H * 0.9);
+    ctx.restore();
+  },
+  /* The sun itself, with a glow and a few soft lens rings across the sky. */
+  sunFlare(ctx, W, H, t, o = {}) {
+    const x = o.x ?? W * 0.82, y = o.y ?? H * 0.12, r = o.r ?? Math.min(W, H) * 0.09;
+    const glow = this.bake('sun-glow', 256, 256, (g, w, h) => {
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.12, 'rgba(255,250,215,.95)'); gr.addColorStop(0.3, 'rgba(255,226,150,.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const pulse = 1 + Math.sin(t * 0.8) * 0.04;
+    ctx.globalAlpha = 0.9; ctx.drawImage(glow, x - r * 4 * pulse, y - r * 4 * pulse, r * 8 * pulse, r * 8 * pulse);
+    if (!o.noRings) {
+      const dx = W / 2 - x, dy = H / 2 - y;
+      [[0.45, 0.35, 'rgba(255,210,150,.10)'], [0.8, 0.18, 'rgba(160,220,255,.10)'], [1.25, 0.5, 'rgba(255,240,200,.07)']].forEach(([k, s2, c]) => {
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx * k, y + dy * k, r * s2 * 3, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    ctx.restore();
+  },
+  /* A baked grass texture for pitches and lawns. */
+  grassTile(base = '#3F8F35', seed = 4) {
+    return this.bake('grass:' + base, 128, 128, (g, w, h) => {
+      const rnd = this.seeded(seed);
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1400; i++) {
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(0,40,0,.12)';
+        g.fillRect(rnd() * w, rnd() * h, 1, 2 + rnd() * 3);
+      }
+    });
+  },
+  /* A soft dark shape under a car or object, offset away from the sun. */
+  softShadow(ctx, x, y, w, h, a = 0.35) {
+    const c = this.bake('soft-shadow', 64, 96, (g, cw, ch) => {
+      /* shadowBlur works in every browser (canvas filter does not), so the shape is drawn off-canvas. */
+      g.shadowColor = '#000'; g.shadowBlur = 12; g.shadowOffsetX = 1000;
+      this.rr(g, 12 - 1000, 12, cw - 24, ch - 24, 14); g.fillStyle = '#000'; g.fill();
+    });
+    ctx.save(); ctx.globalAlpha = a; ctx.drawImage(c, x - w * 0.62, y - h * 0.6, w * 1.24, h * 1.2); ctx.restore();
+  },
+
   /* ---------- canvas: shaded shapes ---------- */
   shadow(ctx, x, y, rx, ry, a = 0.3) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, rx);
@@ -76,7 +198,18 @@ const FX = {
     ctx.restore();
   },
   /* Boulder sitting on the ground (x, bottom). */
+  /* Photographed rock, log and clouds; the painted shapes below stand in until they load. */
+  _real: {},
+  real(name) { return this._real[name] || (this._real[name] = this.img('img/real/' + name + '.webp')); },
   rock(ctx, x, bottom, w, h, seed = 1) {
+    const photo = this.real('jungle-rock');
+    if (this.ready(photo)) {
+      const dw = w * 1.15, dh = dw * photo.naturalHeight / photo.naturalWidth;
+      this.shadow(ctx, x, bottom, w * 0.62, h * 0.18, 0.4);
+      ctx.save(); ctx.translate(x, bottom + dh * 0.04); if (seed % 2 > 1) ctx.scale(-1, 1);
+      ctx.drawImage(photo, -dw / 2, -dh, dw, dh); ctx.restore();
+      return;
+    }
     this.shadow(ctx, x, bottom, w * 0.62, h * 0.18, 0.35);
     ctx.save(); ctx.translate(x, bottom);
     const pts = 9, path = [];
@@ -96,6 +229,13 @@ const FX = {
   },
   /* Fallen log lying across the path. */
   log(ctx, x, bottom, w, h) {
+    const photo = this.real('jungle-log');
+    if (this.ready(photo)) {
+      const dh = h * 1.55, dw = dh * photo.naturalWidth / photo.naturalHeight;
+      this.shadow(ctx, x, bottom, dw * 0.55, h * 0.25, 0.4);
+      ctx.drawImage(photo, x - dw / 2, bottom - dh + dh * 0.05, dw, dh);
+      return;
+    }
     this.shadow(ctx, x, bottom, w * 0.6, h * 0.25, 0.35);
     ctx.save(); ctx.translate(x - w / 2, bottom - h);
     const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -130,6 +270,12 @@ const FX = {
   },
   /* Soft cumulus cloud. */
   cloud(ctx, x, y, s, a = 0.92) {
+    const photo = this.real('pilot-cloud-' + (Math.floor(Math.abs(s) * 997) % 3));
+    if (this.ready(photo)) {
+      const w = 150 * s, h = w * photo.naturalHeight / photo.naturalWidth;
+      ctx.save(); ctx.globalAlpha = Math.min(1, a + 0.08); ctx.drawImage(photo, x - w / 2, y - h * 0.62, w, h); ctx.restore();
+      return;
+    }
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
     const g = ctx.createLinearGradient(0, -34, 0, 16);
     g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.7, '#F1F6FB'); g.addColorStop(1, '#C9D9EA');

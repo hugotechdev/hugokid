@@ -129,6 +129,14 @@ const GK = {
       </div>
       <div class="g-body" id="gk-body"></div>`;
     const body = $('#gk-body', el);
+    /* Light and drifting life behind the question games (canvas games draw their own). */
+    const amb = { bubbles: 'water', jungle: '', ocean: 'water', speak: 'water', memory: 'water', rescue: 'sun', farm: 'sun', bridge: 'sun', letters: 'sun', faith: 'sun', balloons: 'sun', village: 'sun', kitchen: 'sun', market: 'sun', shapes: 'sun', robot: 'sun' }[id];
+    if (amb && !FX.reduced()) {
+      const layer = document.createElement('div');
+      layer.className = 'amb amb-' + amb; layer.setAttribute('aria-hidden', 'true');
+      layer.innerHTML = '<i class="amb-glow"></i><i class="amb-rays"></i>' + Array.from({ length: 12 }, (_, i) => `<b style="--i:${i};--x:${(i * 37) % 100}%;--d:${7 + (i * 3) % 7}s;--s:${amb === 'water' ? 6 + (i * 5) % 12 : 3 + (i * 3) % 5}px"></b>`).join('');
+      el.insertBefore(layer, el.firstChild);
+    }
 
     const tick = setInterval(() => {
       if (ended || kit.paused || document.hidden) return;

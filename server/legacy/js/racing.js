@@ -26,9 +26,9 @@ const RACE_CARS = [
   { name: "Golden Champion", color: "#DC9C16", dark: "#996402", score: 100 }
 ];
 const RACE_LOCATIONS = [
-  { name: "Serengeti", c: "var(--sun)", cd: "var(--sun-d)", ground: "#9BC85A", ground2: "#8AB84B", deco: "acacia", scene: "race-serengeti" },
-  { name: "Coastal Circuit", c: "var(--blue)", cd: "var(--blue-d)", ground: "#F1D59A", ground2: "#E8C985", deco: "palm", sea: true, scene: "lugha" },
-  { name: "Kilimanjaro", c: "var(--teal)", cd: "var(--teal-d)", ground: "#A9C3B0", ground2: "#9AB6A1", deco: "pine", snow: true, scene: "race-kilimanjaro" }
+  { name: "Serengeti", c: "var(--sun)", cd: "var(--sun-d)", ground: "#B7B15A", ground2: "#8F8A3B", ground3: "#D9CF7C", earth: "#C58A52", dust: "rgba(214,180,120,.6)", deco: "acacia", scene: "race-serengeti", real: "serengeti", tree: "acacia", bush: "termite-mound" },
+  { name: "Coastal Circuit", c: "var(--blue)", cd: "var(--blue-d)", ground: "#EBD3A0", ground2: "#D9BC82", ground3: "#F6E6C2", earth: "#CDB07A", dust: "rgba(240,222,180,.6)", deco: "palm", sea: true, scene: "lugha", real: "coast", tree: "palm", bush: "bush" },
+  { name: "Kilimanjaro", c: "var(--teal)", cd: "var(--teal-d)", ground: "#7FA868", ground2: "#5E8A52", ground3: "#A5C98C", earth: "#8C7457", dust: "rgba(235,240,245,.65)", deco: "pine", snow: true, scene: "race-kilimanjaro", real: "mountain", tree: "pine", bush: "bush" }
 ];
 const RACE_THEMES = [...RACE_LOCATIONS, ...RACE_LOCATIONS.map((theme) => __spreadProps(__spreadValues({}, theme), {
   name: theme.name + " Challenge"
@@ -81,6 +81,12 @@ function drawCar(ctx, x, y, w, h, color, dark, glow) {
     ctx.scale(w / sprite.width, h / sprite.height);
     ctx.clip(sprite.clip);
     ctx.drawImage(sprite.image, 0, 0, sprite.width, sprite.height);
+    const sheen = ctx.createLinearGradient(0, 0, sprite.width, sprite.height * 0.7);
+    sheen.addColorStop(0, "rgba(255,255,255,.28)");
+    sheen.addColorStop(0.35, "rgba(255,255,255,.04)");
+    sheen.addColorStop(1, "rgba(0,0,20,.18)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, sprite.width, sprite.height);
     ctx.restore();
     return;
   }
@@ -249,7 +255,7 @@ HK.screens.racePlay = (el, p) => {
     }
   };
   const road = () => {
-    const rw = Math.min(W * 0.8, 430);
+    const rw = Math.min(W * 0.72, 430);
     return { l: (W - rw) / 2, w: rw, lw: rw / 3 };
   };
   const laneX = (i) => {
@@ -322,135 +328,380 @@ HK.screens.racePlay = (el, p) => {
     S.gate.visibleFrom = box.offsetTop + box.offsetHeight + 30;
     speak(q.say);
   }
+  const perf = FX.perf();
+  const real = {
+    ground: FX.img("img/real/race-ground-" + theme.real + ".webp"),
+    road: FX.img("img/real/race-road-" + theme.real + ".webp"),
+    tree: FX.img("img/real/race-tree-" + theme.tree + ".webp"),
+    bush: FX.img("img/real/race-" + theme.bush + ".webp"),
+    sea: theme.sea ? FX.img("img/real/race-sea.webp") : null
+  };
+  const flakes = theme.snow ? Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: 1 + Math.random() * 2.2, v: 0.5 + Math.random() })) : [];
+  const groundTile = () => FX.bake("race-ground:" + theme.name, 256, 256, (g, w, h) => {
+    const rnd = FX.seeded(theme.name.length * 31);
+    g.fillStyle = theme.ground;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 18 + rnd() * 40;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, rnd() < 0.5 ? theme.ground3 : theme.earth);
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = 0.45;
+      g.fillStyle = gr;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+      [[0, h], [0, -h], [w, 0], [-w, 0]].forEach(([dx, dy]) => g.fillRect(x - r + dx, y - r + dy, r * 2, r * 2));
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = rnd() < 0.5 ? theme.ground2 : theme.ground3;
+      g.globalAlpha = 0.25 + rnd() * 0.35;
+      g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5);
+    }
+    g.globalAlpha = 1;
+    g.lineCap = "round";
+    for (let i = 0; i < (theme.sea ? 30 : 110); i++) {
+      const x = rnd() * w, y = rnd() * h, len = 4 + rnd() * 7;
+      g.strokeStyle = rnd() < 0.6 ? theme.ground2 : theme.ground3;
+      g.lineWidth = 1.4;
+      for (let k = -1; k <= 1; k++) {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + k * 3, y - len);
+        g.stroke();
+      }
+    }
+    if (theme.sea) for (let y = 6; y < h; y += 14) {
+      g.strokeStyle = "rgba(160,120,60,.18)";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * 0.08 + y) * 2.5);
+      g.stroke();
+    }
+    if (theme.snow) for (let i = 0; i < 6; i++) {
+      const x = rnd() * w, y = rnd() * h, r2 = 14 + rnd() * 20, gr = g.createRadialGradient(x, y, 0, x, y, r2);
+      gr.addColorStop(0, "rgba(255,255,255,.85)");
+      gr.addColorStop(0.7, "rgba(255,255,255,.55)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr;
+      g.fillRect(x - r2, y - r2, r2 * 2, r2 * 2);
+    }
+  });
+  const roadTile = (r) => FX.bake("race-road", r.w, 512, (g, w, h) => {
+    const rnd = FX.seeded(11);
+    const base = g.createLinearGradient(0, 0, w, 0);
+    base.addColorStop(0, "#30363f");
+    base.addColorStop(0.1, "#464c55");
+    base.addColorStop(0.5, "#4f5660");
+    base.addColorStop(0.9, "#464c55");
+    base.addColorStop(1, "#30363f");
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+    for (let l = 0; l < 3; l++) for (const k of [-0.22, 0.22]) {
+      const cx = (l + 0.5) * w / 3 + k * w / 3, tw = w / 3 * 0.16;
+      const tr = g.createLinearGradient(cx - tw, 0, cx + tw, 0);
+      tr.addColorStop(0, "rgba(20,22,28,0)");
+      tr.addColorStop(0.5, "rgba(20,22,28,.22)");
+      tr.addColorStop(1, "rgba(20,22,28,0)");
+      g.fillStyle = tr;
+      g.fillRect(cx - tw, 0, tw * 2, h);
+    }
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.16)";
+      g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = rnd() * w, y = rnd() * h, rr2 = 18 + rnd() * 26, gr = g.createRadialGradient(x, y, 0, x, y, rr2);
+      gr.addColorStop(0, "rgba(22,25,30,.22)");
+      gr.addColorStop(1, "rgba(22,25,30,0)");
+      g.fillStyle = gr;
+      g.fillRect(x - rr2, y - rr2, rr2 * 2, rr2 * 2);
+    }
+    g.strokeStyle = "rgba(20,22,26,.45)";
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 4; i++) {
+      let x = rnd() * w, y = rnd() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) {
+        x += (rnd() - 0.5) * 18;
+        y += 6 + rnd() * 10;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.fillStyle = "rgba(255,255,255,.85)";
+    g.fillRect(7, 0, 3, h);
+    g.fillRect(w - 10, 0, 3, h);
+  });
+  const treeSprite = () => FX.bake("race-tree:" + theme.deco, 120, 120, (g, w, h) => {
+    const cx = 52, cy = 52;
+    const drawShape = (dx, dy) => {
+      if (theme.deco === "acacia") {
+        g.beginPath();
+        g.ellipse(cx + dx, cy + dy, 40, 28, 0, 0, 7);
+        g.ellipse(cx - 20 + dx, cy + 8 + dy, 20, 15, 0, 0, 7);
+        g.ellipse(cx + 20 + dx, cy - 8 + dy, 22, 16, 0, 0, 7);
+      } else if (theme.deco === "palm") {
+        for (let a = 0; a < 9; a++) {
+          g.save();
+          g.translate(cx + dx, cy + dy);
+          g.rotate(a * 0.7 + 0.2);
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.quadraticCurveTo(20, -9, 42, 2);
+          g.quadraticCurveTo(20, 7, 0, 0);
+          g.restore();
+        }
+      } else {
+        g.beginPath();
+        for (let a = 0; a < 24; a++) {
+          const r = a % 2 ? 30 : 36;
+          g.lineTo(cx + dx + Math.cos(a * Math.PI / 12) * r, cy + dy + Math.sin(a * Math.PI / 12) * r);
+        }
+        g.closePath();
+      }
+    };
+    g.save();
+    g.fillStyle = "rgba(15,25,10,.32)";
+    drawShape(12, 14);
+    g.fill();
+    g.restore();
+    const leaf = theme.deco === "acacia" ? ["#A9D16C", "#5E9A38", "#355F20"] : theme.deco === "palm" ? ["#7FD28A", "#2E9E5B", "#1C6B3B"] : ["#7BB59A", "#2F6E4E", "#1D4733"];
+    const gr = g.createRadialGradient(cx - 14, cy - 16, 3, cx, cy, 44);
+    gr.addColorStop(0, leaf[0]);
+    gr.addColorStop(0.55, leaf[1]);
+    gr.addColorStop(1, leaf[2]);
+    g.fillStyle = gr;
+    drawShape(0, 0);
+    g.fill();
+    const rnd = FX.seeded(5);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.14)" : "rgba(0,30,0,.16)";
+      g.beginPath();
+      g.arc(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 44, 2 + rnd() * 4, 0, 7);
+      g.fill();
+    }
+    if (theme.deco === "palm") {
+      g.strokeStyle = "rgba(10,60,30,.5)";
+      g.lineWidth = 1.2;
+      for (let a = 0; a < 9; a++) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(a * 0.7 + 0.2);
+        g.beginPath();
+        g.moveTo(4, 0);
+        g.quadraticCurveTo(20, -3, 40, 2);
+        g.stroke();
+        g.restore();
+      }
+      const tg = g.createRadialGradient(cx - 2, cy - 2, 0, cx, cy, 8);
+      tg.addColorStop(0, "#C9A46B");
+      tg.addColorStop(1, "#7A5530");
+      g.fillStyle = tg;
+      g.beginPath();
+      g.arc(cx, cy, 7, 0, 7);
+      g.fill();
+    }
+    if (theme.deco === "pine") for (const [r2, c] of [[22, "rgba(20,60,40,.35)"], [12, "rgba(120,180,150,.35)"]]) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(cx - 3, cy - 3, r2, 0, 7);
+      g.fill();
+    }
+    if (theme.snow) {
+      const sg = g.createRadialGradient(cx - 12, cy - 12, 0, cx - 12, cy - 12, 18);
+      sg.addColorStop(0, "rgba(255,255,255,.9)");
+      sg.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = sg;
+      g.fillRect(cx - 32, cy - 32, 40, 40);
+    }
+  });
+  const bushSprite = () => FX.bake("race-bush:" + theme.name, 48, 40, (g, w, h) => {
+    if (theme.deco === "acacia") {
+      g.fillStyle = "rgba(30,20,10,.3)";
+      g.beginPath();
+      g.ellipse(27, 25, 16, 9, 0, 0, 7);
+      g.fill();
+      const mg = g.createRadialGradient(18, 14, 2, 22, 20, 17);
+      mg.addColorStop(0, "#E0A46A");
+      mg.addColorStop(1, "#8F5328");
+      g.fillStyle = mg;
+      g.beginPath();
+      g.ellipse(22, 20, 14, 11, 0, 0, 7);
+      g.fill();
+      g.fillStyle = "rgba(255,230,190,.35)";
+      g.beginPath();
+      g.ellipse(18, 15, 5, 3, -0.5, 0, 7);
+      g.fill();
+      return;
+    }
+    g.fillStyle = "rgba(15,25,10,.28)";
+    g.beginPath();
+    g.ellipse(26, 24, 18, 11, 0, 0, 7);
+    g.fill();
+    const c = theme.sea ? ["#C9C1A9", "#8E8670"] : ["#8DBE5A", "#4F7F2E"];
+    const gr = g.createRadialGradient(16, 12, 2, 22, 18, 20);
+    gr.addColorStop(0, c[0]);
+    gr.addColorStop(1, c[1]);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.ellipse(22, 18, 16, 11, 0, 0, 7);
+    g.ellipse(12, 21, 9, 7, 0, 0, 7);
+    g.fill();
+  });
   function spawnDeco() {
     const r = road();
-    const side = Math.random() < 0.5 ? "L" : "R";
+    const side = theme.sea || Math.random() < 0.5 ? "L" : "R";
     const margin = side === "L" ? r.l : W - (r.l + r.w);
-    if (margin < 26) return;
-    const x = side === "L" ? Math.random() * (r.l - 30) + 15 : r.l + r.w + 15 + Math.random() * (margin - 30);
-    S.decos.push({ x, y: -80, s: 0.7 + Math.random() * 0.6, side });
+    if (margin < 20) return;
+    const big = Math.random() < 0.55;
+    const x = side === "L" ? Math.random() * margin * 0.7 + (big ? 2 : 6) : r.l + r.w + 8 + Math.random() * (margin - 16);
+    S.decos.push({ x, y: -90, s: big ? 0.75 + Math.random() * 0.5 : 0.8 + Math.random() * 0.5, big, side });
   }
   function drawDeco(d) {
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.scale(d.s, d.s);
-    if (theme.deco === "acacia") {
-      FX.shadow(ctx, 10, 8, 34, 16, 0.35);
-      const cg = ctx.createRadialGradient(-8, -10, 2, 0, 0, 32);
-      cg.addColorStop(0, "#A6D46A");
-      cg.addColorStop(0.6, "#5E9E38");
-      cg.addColorStop(1, "#3A6E24");
-      ctx.fillStyle = cg;
+    const photo = d.big ? real.tree : real.bush;
+    if (FX.ready(photo)) {
+      const w2 = (d.big ? 112 : 44) * d.s, h2 = w2 * photo.naturalHeight / photo.naturalWidth;
+      FX.softShadow(ctx, d.x + w2 * 0.14, d.y + h2 * 0.16, w2 * 0.8, h2 * 0.7, d.big ? 0.42 : 0.32);
+      ctx.drawImage(photo, d.x - w2 / 2, d.y - h2 / 2, w2, h2);
+      return;
+    }
+    const im = d.big ? treeSprite() : bushSprite();
+    const w = im.width * d.s * (d.big ? 0.8 : 1), h = im.height * d.s * (d.big ? 0.8 : 1);
+    ctx.drawImage(im, d.x - w * 0.43, d.y - h * 0.43, w, h);
+  }
+  function drawSea(r) {
+    const sx2 = r.l + r.w + 16;
+    if (sx2 >= W) return;
+    const t = S.time, sea = ctx.createLinearGradient(sx2, 0, W, 0);
+    sea.addColorStop(0, "#5FD0E8");
+    sea.addColorStop(0.35, "#2BAFD6");
+    sea.addColorStop(1, "#1487B8");
+    ctx.fillStyle = sea;
+    ctx.fillRect(sx2, 0, W - sx2, H);
+    if (FX.ready(real.sea)) {
+      ctx.save();
       ctx.beginPath();
-      ctx.ellipse(0, 0, 32, 24, 0, 0, 7);
-      ctx.ellipse(-16, 6, 16, 12, 0, 0, 7);
-      ctx.ellipse(16, -6, 18, 13, 0, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.12)";
-      ctx.beginPath();
-      ctx.ellipse(-8, -8, 12, 7, -0.4, 0, 7);
-      ctx.fill();
-    } else if (theme.deco === "palm") {
-      ctx.strokeStyle = "#8A6239";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(0, 28);
-      ctx.quadraticCurveTo(6, 6, 0, -14);
-      ctx.stroke();
-      ctx.fillStyle = "#2E9E5B";
-      for (let a = 0; a < 5; a++) {
-        ctx.save();
-        ctx.translate(0, -14);
-        ctx.rotate(a * 1.26);
-        ctx.beginPath();
-        ctx.ellipse(14, 0, 16, 5, 0, 0, 7);
-        ctx.fill();
-        ctx.restore();
+      ctx.rect(sx2, 0, W - sx2, H);
+      ctx.clip();
+      const off2 = (S.dist * 0.6 + t * 10) % 256;
+      for (let y = -256 + off2; y < H; y += 256) for (let x = sx2 - t * 5 % 256; x < W; x += 256) ctx.drawImage(real.sea, x, y, 256, 256);
+      ctx.globalAlpha = 0.55;
+      const deep = ctx.createLinearGradient(sx2, 0, W, 0);
+      deep.addColorStop(0, "rgba(10,90,130,0)");
+      deep.addColorStop(1, "rgba(10,80,130,.8)");
+      ctx.fillStyle = deep;
+      ctx.fillRect(sx2, 0, W - sx2, H);
+      ctx.restore();
+    }
+    const tile = FX.bake("race-water", 128, 128, (g, w, h) => {
+      const rnd = FX.seeded(3);
+      g.strokeStyle = "rgba(255,255,255,.35)";
+      g.lineWidth = 1.5;
+      for (let i = 0; i < 14; i++) {
+        const x = rnd() * w, y = rnd() * h;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(x + 8, y - 4, x + 16, y);
+        g.stroke();
       }
-    } else {
-      ctx.fillStyle = "#6D4C33";
-      ctx.fillRect(-3, 10, 6, 16);
-      ctx.fillStyle = "#2F6E4E";
-      ctx.beginPath();
-      ctx.moveTo(0, -30);
-      ctx.lineTo(18, 12);
-      ctx.lineTo(-18, 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.moveTo(0, -30);
-      ctx.lineTo(7, -15);
-      ctx.lineTo(-7, -15);
-      ctx.closePath();
-      ctx.fill();
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx2, 0, W - sx2, H);
+    ctx.clip();
+    const off = (S.dist * 0.6 + t * 12) % 128;
+    for (let y = -128 + off; y < H; y += 128) for (let x = sx2 - t * 6 % 128; x < W; x += 128) ctx.drawImage(tile, x, y);
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.beginPath();
+    ctx.moveTo(sx2 - 4, -10);
+    for (let y = -10; y <= H + 10; y += 12) ctx.lineTo(sx2 + 3 + Math.sin(y * 0.05 + t * 2 + S.dist * 0.01) * 4, y);
+    ctx.lineTo(sx2 - 4, H + 10);
+    ctx.closePath();
+    ctx.fill();
+    if (!perf.low) for (let i = 0; i < 10; i++) {
+      const gx = sx2 + 10 + i * 53.7 % 1 * (W - sx2 - 14) + i * 37 % (W - sx2), gy = (i * 97 + S.dist * 0.6) % (H + 40) - 20;
+      const tw = Math.max(0, Math.sin(t * 3 + i * 1.7));
+      if (tw < 0.4) continue;
+      ctx.fillStyle = "rgba(255,255,255,".concat(tw * 0.9, ")");
+      ctx.fillRect(Math.min(W - 3, gx), gy, 3, 1.4);
+      ctx.fillRect(Math.min(W - 3, gx) + 1, gy - 1, 1.4, 3.4);
     }
     ctx.restore();
   }
   function drawWorld() {
     const r = road();
-    ctx.fillStyle = theme.ground;
-    ctx.globalAlpha = 0.27;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = theme.ground2;
-    const off = S.dist % 160;
-    for (let y = -160 + off; y < H; y += 160) {
-      ctx.fillRect(0, y, r.l, 80);
-      ctx.fillRect(r.l + r.w, y, W, 80);
-    }
-    ctx.globalAlpha = 1;
-    if (theme.sea) {
-      const sx2 = r.l + r.w + 22;
-      ctx.fillStyle = "#4FC3F7";
-      ctx.fillRect(sx2, 0, W - sx2, H);
-      ctx.strokeStyle = "rgba(255,255,255,.7)";
-      ctx.lineWidth = 3;
-      for (let y = -60 + S.dist * 0.6 % 60; y < H; y += 60) {
-        ctx.beginPath();
-        ctx.moveTo(sx2 + 10, y);
-        ctx.quadraticCurveTo(sx2 + 25, y - 8, sx2 + 40, y);
-        ctx.stroke();
+    const gt = FX.ready(real.ground) ? real.ground : groundTile();
+    const goff = S.dist % 256;
+    for (let y = -256 + goff; y < H; y += 256) for (let x = 0; x < W; x += 256) ctx.drawImage(gt, x, y, 256, 256);
+    if (theme.sea) drawSea(r);
+    if (FX.ready(real.road)) {
+      const tile = r.w * 0.75, roff = S.dist % tile;
+      for (let y = -tile + roff; y < H; y += tile) for (let x = r.l; x < r.l + r.w; x += tile) {
+        const part = Math.min(tile, r.l + r.w - x);
+        ctx.drawImage(real.road, 0, 0, real.road.naturalWidth * part / tile, real.road.naturalHeight, x, y, part, tile);
       }
+      ctx.drawImage(FX.bake("race-road-shade", 64, 8, (g, w, h) => {
+        const gr = g.createLinearGradient(0, 0, w, 0);
+        gr.addColorStop(0, "rgba(0,0,0,.38)");
+        gr.addColorStop(0.08, "rgba(0,0,0,.1)");
+        gr.addColorStop(0.5, "rgba(0,0,0,0)");
+        gr.addColorStop(0.92, "rgba(0,0,0,.1)");
+        gr.addColorStop(1, "rgba(0,0,0,.38)");
+        g.fillStyle = gr;
+        g.fillRect(0, 0, w, h);
+      }), r.l, 0, r.w, H);
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.fillRect(r.l + 7, 0, 3, H);
+      ctx.fillRect(r.l + r.w - 10, 0, 3, H);
+    } else {
+      const rt = roadTile(r), roff = S.dist % 512;
+      for (let y = -512 + roff; y < H; y += 512) ctx.drawImage(rt, r.l, y, r.w, 512);
     }
-    if (theme.snow) {
-      ctx.fillStyle = "rgba(255,255,255,.55)";
-      for (let y = -200 + S.dist % 200; y < H; y += 200) {
-        ctx.beginPath();
-        ctx.ellipse(r.l * 0.4, y, 22, 9, 0, 0, 7);
-        ctx.ellipse(r.l + r.w + (W - r.l - r.w) * 0.6, y + 100, 26, 10, 0, 0, 7);
-        ctx.fill();
-      }
-    }
-    S.decos.forEach(drawDeco);
-    const asphalt = ctx.createLinearGradient(r.l, 0, r.l + r.w, 0);
-    asphalt.addColorStop(0, "#353d4a");
-    asphalt.addColorStop(0.14, "#4b515a");
-    asphalt.addColorStop(0.56, "#545d66");
-    asphalt.addColorStop(1, "#373e49");
-    ctx.fillStyle = asphalt;
-    ctx.fillRect(r.l, 0, r.w, H);
-    ctx.fillStyle = "#fff2";
-    const grain = S.dist % 92;
-    for (let y = -92 + grain; y < H; y += 92) {
-      ctx.fillRect(r.l + r.w * 0.22, y, 13, 1);
-      ctx.fillRect(r.l + r.w * 0.63, y + 43, 7, 1);
-    }
-    ctx.fillStyle = "#fff";
     const st = S.dist % 40;
     for (let y = -40 + st; y < H; y += 40) {
-      ctx.fillStyle = Math.floor((y - st) / 40) % 2 ? "#fff" : "#F65B4F";
-      ctx.fillRect(r.l - 8, y, 8, 40);
-      ctx.fillRect(r.l + r.w, y, 8, 40);
+      ctx.fillStyle = Math.floor((y - st) / 40) % 2 ? "#F4F4F2" : "#E8524A";
+      ctx.fillRect(r.l - 9, y, 9, 40);
+      ctx.fillRect(r.l + r.w, y, 9, 40);
     }
-    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.fillRect(r.l - 9, 0, 2, H);
+    ctx.fillRect(r.l + r.w, 0, 2, H);
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.fillRect(r.l - 2, 0, 2, H);
+    ctx.fillRect(r.l + r.w + 7, 0, 2, H);
     const dash = S.dist % 70;
-    for (let i = 1; i < 3; i++) for (let y = -70 + dash; y < H; y += 70) ctx.fillRect(r.l + r.lw * i - 3, y, 6, 36);
+    for (let i = 1; i < 3; i++) for (let y = -70 + dash; y < H; y += 70) {
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fillRect(r.l + r.lw * i - 2, y + 2, 6, 36);
+      ctx.fillStyle = "rgba(255,255,255,.88)";
+      ctx.fillRect(r.l + r.lw * i - 3, y, 6, 36);
+    }
+    S.decos.forEach(drawDeco);
     const fy = playerY() - (LENGTH - S.dist);
     if (fy > -60 && fy < H + 40) {
       const sq = r.w / 12;
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fillRect(r.l, fy + 4, r.w, sq * 2);
       for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
         ctx.fillStyle = (i + j) % 2 ? "#0D2461" : "#fff";
         ctx.fillRect(r.l + i * sq, fy + j * sq, sq, sq);
+      }
+    }
+  }
+  function drawLight() {
+    if (!perf.low) FX.cloudShadows(ctx, W, H, S.time, S.dist, { alpha: 0.34 });
+    FX.sunlight(ctx, W, H, { warm: theme.snow ? 0.08 : 0.2 });
+    if (!perf.low && !theme.sea) FX.sunRays(ctx, W, H, S.time, { alpha: 0.12 });
+    if (flakes.length) {
+      ctx.fillStyle = "rgba(255,255,255,.9)";
+      for (const f of flakes) {
+        const x = ((f.x * W + Math.sin(S.time * f.v + f.y * 9) * 14) % W + W) % W, y = (f.y * H + S.dist * 0.15 + S.time * 40 * f.v) % H;
+        ctx.beginPath();
+        ctx.arc(x, y, f.s, 0, 7);
+        ctx.fill();
+        if (perf.low) break;
       }
     }
   }
@@ -458,8 +709,10 @@ HK.screens.racePlay = (el, p) => {
     const cw = carW(), ch = carH();
     S.objs.forEach((o) => {
       const x = laneX(o.lane);
-      if (o.type === "car") drawCar(ctx, x, o.y, cw, ch, o.color, o.dark);
-      else if (o.type === "rock") {
+      if (o.type === "car") {
+        FX.softShadow(ctx, x + 6, o.y + 9, cw, ch, 0.42);
+        drawCar(ctx, x, o.y, cw, ch, o.color, o.dark);
+      } else if (o.type === "rock") {
         FX.shadow(ctx, x + 6, o.y + 8, cw * 0.62, cw * 0.4, 0.45);
         const rg = ctx.createRadialGradient(x - cw * 0.2, o.y - cw * 0.2, 2, x, o.y, cw * 0.6);
         rg.addColorStop(0, "#D6D0C4");
@@ -551,6 +804,7 @@ HK.screens.racePlay = (el, p) => {
     const blink = S.inv > 0 && Math.floor(S.inv * 10) % 2 === 0;
     if (blink) return;
     const tilt = (laneX(S.lane) - S.x) * -4e-3;
+    FX.softShadow(ctx, S.x + 7, playerY() + 10, carW(), carH(), 0.45);
     ctx.save();
     ctx.translate(S.x, playerY());
     ctx.rotate(tilt);
@@ -596,7 +850,7 @@ HK.screens.racePlay = (el, p) => {
       if (S.dist > S.noSpawnUntil && (!S.gate || S.gate.done) && (S.dist < S.nextGate - 1100 || S.nextGate > LENGTH - 1400)) spawnRow();
       S.nextRow = S.dist + CFG.gap * (0.8 + Math.random() * 0.5);
     }
-    if (Math.random() < dt * 2.2) spawnDeco();
+    if (Math.random() < dt * 3.2) spawnDeco();
     S.decos.forEach((d) => d.y += dy);
     S.decos = S.decos.filter((d) => d.y < H + 60);
     S.objs.forEach((o) => {
@@ -659,7 +913,7 @@ HK.screens.racePlay = (el, p) => {
     smokeT -= dt;
     if (smokeT <= 0) {
       smokeT = S.boost > 0 ? 0.02 : 0.06;
-      ps.burst(S.x + (Math.random() - 0.5) * 8, playerY() + carH() / 2, { n: 1, colors: [S.boost > 0 ? "rgba(255,200,80,.7)" : "rgba(220,220,225,.55)"], type: "smoke", speed: 40, g: 0, angle: Math.PI / 2, spread: 0.6, life: 0.55, size: S.boost > 0 ? 9 : 6, always: true });
+      ps.burst(S.x + (Math.random() - 0.5) * 8, playerY() + carH() / 2, { n: 1, colors: [S.boost > 0 ? "rgba(255,200,80,.7)" : theme.dust], type: "smoke", speed: 40, g: 0, angle: Math.PI / 2, spread: 0.6, life: 0.55, size: S.boost > 0 ? 9 : 6, always: true });
     }
     ps.list.forEach((p2) => {
       p2.y += dy;
@@ -693,6 +947,7 @@ HK.screens.racePlay = (el, p) => {
     drawObjs();
     ps.draw(ctx);
     drawPlayer();
+    drawLight();
     if (S.boost > 0) {
       ctx.strokeStyle = "rgba(255,255,255,.35)";
       ctx.lineWidth = 2;
@@ -710,6 +965,7 @@ HK.screens.racePlay = (el, p) => {
   function loop(t) {
     const dt = Math.min(0.05, (t - last) / 1e3);
     last = t;
+    perf.tick(dt);
     if (!S.paused && !S.over) {
       if (S.shake > 0) S.shake -= dt;
       update(dt);

@@ -107,7 +107,7 @@ HK.screens.g_runner = (el, p) => {
   const C = gameCanvas(kit), ctx = C.ctx;
   kit.body.classList.add('game-canvas', 'fx-canvas');
   const who = jungleRunner(kit.child);
-  const art = { head: FX.img('img/life/jungle-portrait-' + who.id + '.webp'), sky: FX.img('img/safari/bg-runner.webp'), tortoise: FX.img('img/safari/kobe.webp') };
+  const art = { head: FX.img('img/life/jungle-portrait-' + who.id + '.webp'), sky: FX.img('img/real/runner-bg.webp'), path: FX.img('img/real/runner-ground.webp'), bush: FX.img('img/real/runner-bush.webp'), tortoise: FX.img('img/safari/kobe.webp') };
   const shirt = RUNNER_SHIRTS[who.id] || kit.child.color;
   const hearts0 = kit.g === 0 ? 99 : 3;
   const S = { y: 0, vy: 0, on: true, dist: 0, hearts: hearts0, inv: 0, obs: [], next: speedStart(kit.g), t: 0, slow: 0, phase: 0, dustT: 0, flash: 0 };
@@ -130,7 +130,9 @@ HK.screens.g_runner = (el, p) => {
   speak("Tap the screen to jump");
 
   kit.revive = () => { S.hearts = Math.max(1, Math.min(2, hearts0)); S.inv = 2.5; S.obs = S.obs.filter(o => o.t === 'coin' || o.x > px() + 260); };
+  const perf = FX.perf();
   const stop = loopRun(dt => {
+    perf.tick(dt);
     if (!kit.paused && !kit.ended) {
       S.t += dt; if (S.inv > 0) S.inv -= dt; if (S.slow > 0) S.slow -= dt; if (S.flash > 0) S.flash -= dt;
       const v = speed * (S.slow > 0 ? 0.5 : 1), dx = v * dt;
@@ -145,7 +147,7 @@ HK.screens.g_runner = (el, p) => {
       if (S.dist > S.next && S.dist < LEN - 400) {
         const r = Math.random(), x = C.W + 60, kh = kidH();
         if (r < 0.38) S.obs.push({ t: 'rock', x, w: kh * 0.42, h: kh * 0.3, seed: Math.random() * 9 });
-        else if (r < 0.66) S.obs.push({ t: 'log', x, w: kh * 0.7, h: kh * 0.24 });
+        else if (r < 0.66) S.obs.push({ t: 'log', x, w: kh * 0.52, h: kh * 0.24 });
         else if (r < 0.86 || kit.g < 2) S.obs.push({ t: 'tortoise', x, w: kh * 0.48, h: kh * 0.42 });
         else S.obs.push({ t: 'bird', x, w: 44, h: 26, y: ground() - kh * 1.25 });
         const high = rnd(2);
@@ -191,37 +193,49 @@ HK.screens.g_runner = (el, p) => {
     sky.addColorStop(0, '#7EC3EE'); sky.addColorStop(1, '#F6E3B8');
     ctx.fillStyle = sky; ctx.fillRect(-20, -20, W + 40, g + 20);
     FX.scrollStrip(ctx, art.sky, D * 0.08, -10, g * 1.02 + 10, W);
-    // a lone acacia now and then, nearer than the backdrop
-    const mid = D * 0.5, gap = 520;
-    for (let i = Math.floor((mid - 300) / gap); i < (mid + W + 300) / gap; i++) {
-      if (hash01(i + 4) < 0.45) continue;
-      drawAcacia(ctx, i * gap - mid + hash01(i) * 200, g - 18, 120 + hash01(i + 9) * 60, 1);
-    }
-    // bushes behind path
-    for (let i = Math.floor((D * 0.75 - 100) / 90); i < (D * 0.75 + W + 100) / 90; i++) {
-      const x = i * 90 - D * 0.75 + hash01(i * 3) * 50;
-      const r = 14 + hash01(i * 5) * 16;
-      const b = ctx.createRadialGradient(x - r * 0.3, g - r * 0.9, 2, x, g - r * 0.4, r * 1.3);
-      b.addColorStop(0, '#9CC25A'); b.addColorStop(1, '#4F7A2B');
-      ctx.fillStyle = b; ctx.beginPath(); ctx.ellipse(x, g - r * 0.35, r * 1.3, r * 0.75, 0, Math.PI, 0); ctx.fill();
-    }
-    // path
-    const dirt = ctx.createLinearGradient(0, g, 0, H);
-    dirt.addColorStop(0, '#E2B97F'); dirt.addColorStop(0.18, '#C9955A'); dirt.addColorStop(1, '#7A5230');
-    ctx.fillStyle = dirt; ctx.fillRect(-20, g, W + 40, H - g + 20);
-    ctx.fillStyle = '#7FA640'; ctx.fillRect(-20, g - 3, W + 40, 5);
-    ctx.strokeStyle = 'rgba(120,80,40,.22)'; ctx.lineWidth = 3;
-    for (let k = 0; k < 3; k++) { const y = g + 16 + k * 22; ctx.setLineDash([60, 40 + k * 12]); ctx.lineDashOffset = D * (1 + k * 0.15); ctx.beginPath(); ctx.moveTo(-20, y); ctx.lineTo(W + 20, y); ctx.stroke(); }
-    ctx.setLineDash([]);
-    for (let i = Math.floor((D - 60) / 26); i < (D + W + 60) / 26; i++) {
-      const x = i * 26 - D;
-      ctx.strokeStyle = '#6E9A3C'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x, g); ctx.lineTo(x - 3, g - 6 - hash01(i) * 6); ctx.moveTo(x + 4, g); ctx.lineTo(x + 6, g - 5 - hash01(i + 2) * 5); ctx.stroke();
-    }
-    for (let i = Math.floor((D - 60) / 47); i < (D + W + 60) / 47; i++) {
-      const x = i * 47 - D, y = g + 14 + hash01(i * 7) * (H - g - 30);
-      ctx.fillStyle = hash01(i) > 0.5 ? 'rgba(90,60,30,.25)' : 'rgba(255,240,210,.25)';
-      ctx.beginPath(); ctx.ellipse(x, y, 3 + hash01(i * 2) * 6, 2 + hash01(i * 4) * 2, 0, 0, Math.PI * 2); ctx.fill();
+    if (FX.ready(art.path)) {
+      /* Real savannah bushes pass behind the path, then the photographed dirt path itself. */
+      const gap = 260, near = D * 0.75;
+      for (let i = Math.floor((near - 200) / gap); i < (near + W + 200) / gap; i++) {
+        if (hash01(i + 11) < 0.35) continue;
+        FX.sprite(ctx, art.bush, i * gap - near + hash01(i) * 120, g + 4, 64 + hash01(i + 3) * 46, { flip: hash01(i + 5) < 0.5, shadow: false });
+      }
+      const th = H - g + 22, tw = art.path.naturalWidth * th / art.path.naturalHeight;
+      let x = -((D % tw) + tw) % tw;
+      for (; x < W; x += tw) ctx.drawImage(art.path, x, g - 18, tw + 1, th);
+    } else {
+      // a lone acacia now and then, nearer than the backdrop
+      const mid = D * 0.5, gap = 520;
+      for (let i = Math.floor((mid - 300) / gap); i < (mid + W + 300) / gap; i++) {
+        if (hash01(i + 4) < 0.45) continue;
+        drawAcacia(ctx, i * gap - mid + hash01(i) * 200, g - 18, 120 + hash01(i + 9) * 60, 1);
+      }
+      // bushes behind path
+      for (let i = Math.floor((D * 0.75 - 100) / 90); i < (D * 0.75 + W + 100) / 90; i++) {
+        const x = i * 90 - D * 0.75 + hash01(i * 3) * 50;
+        const r = 14 + hash01(i * 5) * 16;
+        const b = ctx.createRadialGradient(x - r * 0.3, g - r * 0.9, 2, x, g - r * 0.4, r * 1.3);
+        b.addColorStop(0, '#9CC25A'); b.addColorStop(1, '#4F7A2B');
+        ctx.fillStyle = b; ctx.beginPath(); ctx.ellipse(x, g - r * 0.35, r * 1.3, r * 0.75, 0, Math.PI, 0); ctx.fill();
+      }
+      // path
+      const dirt = ctx.createLinearGradient(0, g, 0, H);
+      dirt.addColorStop(0, '#E2B97F'); dirt.addColorStop(0.18, '#C9955A'); dirt.addColorStop(1, '#7A5230');
+      ctx.fillStyle = dirt; ctx.fillRect(-20, g, W + 40, H - g + 20);
+      ctx.fillStyle = '#7FA640'; ctx.fillRect(-20, g - 3, W + 40, 5);
+      ctx.strokeStyle = 'rgba(120,80,40,.22)'; ctx.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const y = g + 16 + k * 22; ctx.setLineDash([60, 40 + k * 12]); ctx.lineDashOffset = D * (1 + k * 0.15); ctx.beginPath(); ctx.moveTo(-20, y); ctx.lineTo(W + 20, y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      for (let i = Math.floor((D - 60) / 26); i < (D + W + 60) / 26; i++) {
+        const x = i * 26 - D;
+        ctx.strokeStyle = '#6E9A3C'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, g); ctx.lineTo(x - 3, g - 6 - hash01(i) * 6); ctx.moveTo(x + 4, g); ctx.lineTo(x + 6, g - 5 - hash01(i + 2) * 5); ctx.stroke();
+      }
+      for (let i = Math.floor((D - 60) / 47); i < (D + W + 60) / 47; i++) {
+        const x = i * 47 - D, y = g + 14 + hash01(i * 7) * (H - g - 30);
+        ctx.fillStyle = hash01(i) > 0.5 ? 'rgba(90,60,30,.25)' : 'rgba(255,240,210,.25)';
+        ctx.beginPath(); ctx.ellipse(x, y, 3 + hash01(i * 2) * 6, 2 + hash01(i * 4) * 2, 0, 0, Math.PI * 2); ctx.fill();
+      }
     }
     // finish arch
     const fx = px() + (LEN - D);
@@ -247,9 +261,10 @@ HK.screens.g_runner = (el, p) => {
     FX.shadow(ctx, px(), g, kh * 0.24 * Math.max(0.4, 1 - lift / 300), 6, 0.35);
     if (!blink) drawRunnerKid(ctx, px(), S.y, kh, { phase: S.phase, air: !S.on, head: art.head, shirt, lean: S.on ? 0.08 : -0.05 });
     ps.draw(ctx);
-    // foreground grass, fastest layer
+    if (!perf.low) FX.cloudShadows(ctx, W, H, S.t, D * 0.6, { dir: 'x', top: g - 30, alpha: 0.26 });
+    // foreground grass, fastest layer (only with the painted path; the photo path has its own)
     const fg = D * 1.35;
-    for (let i = Math.floor((fg - 80) / 64); i < (fg + W + 80) / 64; i++) {
+    if (!FX.ready(art.path)) for (let i = Math.floor((fg - 80) / 64); i < (fg + W + 80) / 64; i++) {
       const x = i * 64 - fg + hash01(i * 11) * 30, h = 18 + hash01(i * 13) * 26;
       ctx.fillStyle = hash01(i) > 0.5 ? '#5F8F2E' : '#7AA83C';
       ctx.beginPath(); ctx.moveTo(x - 14, H + 2);
@@ -257,6 +272,8 @@ HK.screens.g_runner = (el, p) => {
       ctx.fill();
     }
     ctx.restore();
+    FX.sunlight(ctx, W, H, { warm: 0.22 });
+    if (!perf.low) FX.sunRays(ctx, W, H, S.t, { alpha: 0.18 });
     if (S.flash > 0) { ctx.fillStyle = `rgba(246,91,79,${S.flash})`; ctx.fillRect(0, 0, W, H); }
     // HUD
     ctx.fillStyle = 'rgba(13,36,97,.35)'; FX.rr(ctx, 16, 14, W - 32, 14, 7); ctx.fill();
@@ -329,7 +346,7 @@ HK.screens.g_pilot = (el, p) => {
   const kit = GK.frame(el, 'pilot', { level: p.level });
   const C = gameCanvas(kit), ctx = C.ctx;
   kit.body.classList.add('game-canvas', 'fx-canvas');
-  const art = { bg: FX.img('img/safari/bg-pilot.webp'), head: FX.img('img/life/jungle-portrait-' + jungleRunner(kit.child).id + '.webp') };
+  const art = { bg: FX.img('img/real/pilot-sky.webp'), head: FX.img('img/life/jungle-portrait-' + jungleRunner(kit.child).id + '.webp') };
   const S = { y: 0, vy: 0, hold: false, rings: [], birds: [], got: 0, made: 0, t: 0, next: 1.2, hearts: kit.g === 0 ? 99 : 3, inv: 0, clouds: [], dist: 0, smoke: 0 };
   const TOTAL = 10 + kit.level * 2;
   const speed = [170, 220, 270][kit.g] + kit.level * 8;
@@ -343,7 +360,9 @@ HK.screens.g_pilot = (el, p) => {
   const planeX = () => C.W * 0.26;
   kit.revive = () => { S.hearts = 2; S.inv = 2.5; S.birds = S.birds.filter(b => b.x > planeX() + 220); S.hold = false; };
 
+  const perf = FX.perf();
   const stop = loopRun(dt => {
+    perf.tick(dt);
     if (!kit.paused && !kit.ended) {
       S.t += dt; if (S.inv > 0) S.inv -= dt;
       S.vy += (S.hold ? -900 : 650) * dt; S.vy = Math.max(-320, Math.min(320, S.vy));
@@ -396,6 +415,8 @@ HK.screens.g_pilot = (el, p) => {
     const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#6FB7EA'); sky.addColorStop(1, '#D8ECF8');
     ctx.fillStyle = sky; ctx.fillRect(-20, -20, W + 40, H + 40);
     FX.scrollStrip(ctx, art.bg, S.dist * 0.12, -10, H + 20, W);
+    /* The sun sits behind the clouds, high on the right. */
+    FX.sunFlare(ctx, W, H, S.t, { x: W * 0.8, y: H * 0.1, r: Math.min(W, H) * 0.06, noRings: true });
     S.clouds.filter(c => !c.front).forEach(c => FX.cloud(ctx, c.x, c.y, c.s, 0.85));
     S.rings.forEach(r => drawHoop(ctx, r, 'back'));
     ps.draw(ctx);
@@ -405,6 +426,8 @@ HK.screens.g_pilot = (el, p) => {
     S.rings.forEach(r => drawHoop(ctx, r, 'front', true));
     S.clouds.filter(c => c.front).forEach(c => FX.cloud(ctx, c.x, c.y, c.s * 1.3, 0.55));
     ctx.restore();
+    FX.sunlight(ctx, W, H, { warm: 0.14 });
+    if (!perf.low) FX.sunRays(ctx, W, H, S.t, { alpha: 0.2 });
     const w = FX.label(ctx, `Rings ${S.got}/${TOTAL}`, 16, 14, { font: '900 16px Outfit, Roboto, sans-serif' });
     if (S.hearts < 9) for (let k = 0; k < 3; k++) drawHeart(ctx, 16 + w + 22 + k * 28, 30, 22, k < S.hearts ? '#F65B4F' : 'rgba(13,36,97,.25)');
   }
@@ -453,7 +476,7 @@ HK.screens.g_penalty = (el, p) => {
   const kit = GK.frame(el, 'penalty', { level: p.level });
   const C = gameCanvas(kit), ctx = C.ctx;
   kit.body.classList.add('game-canvas', 'fx-canvas');
-  const art = { bg: FX.img('img/safari/bg-penalty.webp'), lion: FX.img('img/safari/simba.webp'), head: FX.img('img/life/jungle-portrait-' + jungleRunner(kit.child).id + '.webp') };
+  const art = { bg: FX.img('img/safari/bg-penalty.webp'), stadium: FX.img('img/real/penalty-stadium.webp'), lion: FX.img('img/safari/simba.webp'), head: FX.img('img/life/jungle-portrait-' + jungleRunner(kit.child).id + '.webp') };
   const shirt = RUNNER_SHIRTS[jungleRunner(kit.child).id] || kit.child.color;
   const rounds = 5, keepTurns = kit.g > 0;
   const keeperSkill = Math.min(0.68, [0.18, 0.3, 0.42][kit.g] + kit.level * 0.02);
@@ -462,7 +485,7 @@ HK.screens.g_penalty = (el, p) => {
 
   let turnTimer;
   let changingTurn = false;
-  const goal = () => { const w = C.W * 0.86, h = Math.min(C.H * 0.26, w * 0.42); return { x: (C.W - w) / 2, y: C.H * 0.2, w, h }; };
+  const goal = () => { const w = C.W * 0.86, h = Math.min(C.H * 0.26, w * 0.39); return { x: (C.W - w) / 2, y: C.H * 0.2, w, h }; };
   const zoneRect = z => { const g = goal(); const c = z % 3, r = Math.floor(z / 3); return { x: g.x + g.w / 3 * c, y: g.y + g.h / 2 * r, w: g.w / 3, h: g.h / 2 }; };
   const zoneAt = (x, y) => { const g = goal(); if (x < g.x || x >= g.x + g.w || y < g.y || y >= g.y + g.h) return -1; return Math.floor((x - g.x) / (g.w / 3)) + 3 * Math.floor((y - g.y) / (g.h / 2)); };
   const say = t => { S.msg = t; speak(t); };
@@ -502,7 +525,9 @@ HK.screens.g_penalty = (el, p) => {
   };
   const center = z => { const r = zoneRect(z); return [r.x + r.w / 2, r.y + r.h / 2]; };
 
+  const perf = FX.perf();
   const stop = loopRun(dt => {
+    perf.tick(dt);
     S.t += dt;
     if (S.anim && !kit.paused) {
       const a = S.anim; a.t += dt / (a.kind === 'save' ? 1.1 : 0.7);
@@ -534,40 +559,60 @@ HK.screens.g_penalty = (el, p) => {
   function draw() {
     const W = C.W, H = C.H, g = goal();
     ctx.save(); ctx.clearRect(0, 0, W, H); cam.apply(ctx);
-    // stadium backdrop
-    if (!FX.cover(ctx, art.bg, -20, -20, W + 40, g.y + g.h * 0.85 + 20, 0.35)) { ctx.fillStyle = '#7EC3EE'; ctx.fillRect(0, 0, W, g.y + g.h); }
-    const haze = ctx.createLinearGradient(0, g.y - 30, 0, g.y + g.h); haze.addColorStop(0, 'rgba(255,255,255,0)'); haze.addColorStop(1, 'rgba(255,255,255,.25)');
-    ctx.fillStyle = haze; ctx.fillRect(0, 0, W, g.y + g.h);
-    // pitch with mowing stripes in perspective
-    const top = g.y + g.h * 0.82;
-    const turf = ctx.createLinearGradient(0, top, 0, H); turf.addColorStop(0, '#4E9A3A'); turf.addColorStop(1, '#2F7A2A');
-    ctx.fillStyle = turf; ctx.fillRect(-20, top, W + 40, H - top + 20);
-    for (let k = 0; k < 9; k++) {
-      const y0 = top + Math.pow(k / 9, 1.6) * (H - top), y1 = top + Math.pow((k + 1) / 9, 1.6) * (H - top);
-      if (k % 2) { ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(-20, y0, W + 40, y1 - y0); }
+    /* A real stadium photo, placed so its goal sits exactly where the game's goal is
+       (in the photo the goal mouth spans x 101-626 and y 326-531 of 720 x 1280). */
+    const photo = FX.ready(art.stadium);
+    if (photo) {
+      const sx = g.w / 525, sy = g.h / 205;
+      ctx.drawImage(art.stadium, g.x - 101 * sx, g.y - 326 * sy, 720 * sx, 1280 * sy);
+      const near = ctx.createLinearGradient(0, g.y + g.h, 0, H); near.addColorStop(0, 'rgba(0,30,0,0)'); near.addColorStop(1, 'rgba(0,30,0,.22)');
+      ctx.fillStyle = near; ctx.fillRect(-20, g.y + g.h, W + 40, H - g.y - g.h + 20);
+      /* The net only needs drawing when the ball shakes it. */
+      if (S.net) {
+        const back = { x: g.x + 18, y: g.y - 10, w: g.w - 36, h: g.h * 0.9 };
+        const bulge = Math.max(0, 1 - S.net.t * 1.6) * Math.sin(S.net.t * 22) * 6;
+        ctx.strokeStyle = `rgba(255,255,255,${0.6 * Math.max(0, 1 - S.net.t * 1.6)})`; ctx.lineWidth = 1;
+        for (let k = 0; k <= 16; k++) { const x = back.x + back.w * k / 16; ctx.beginPath(); ctx.moveTo(x, back.y); ctx.quadraticCurveTo(x + (x - S.net.x) * 0.03 * bulge, back.y + back.h / 2, x, g.y + g.h); ctx.stroke(); }
+      }
+    } else {
+      // stadium backdrop
+      if (!FX.cover(ctx, art.bg, -20, -20, W + 40, g.y + g.h * 0.85 + 20, 0.35)) { ctx.fillStyle = '#7EC3EE'; ctx.fillRect(0, 0, W, g.y + g.h); }
+      const haze = ctx.createLinearGradient(0, g.y - 30, 0, g.y + g.h); haze.addColorStop(0, 'rgba(255,255,255,0)'); haze.addColorStop(1, 'rgba(255,255,255,.25)');
+      ctx.fillStyle = haze; ctx.fillRect(0, 0, W, g.y + g.h);
+      // pitch with mowing stripes in perspective
+      const top = g.y + g.h * 0.82;
+      /* Real grass texture, mowing stripes in perspective, darker towards the near edge. */
+      const grass = FX.grassTile('#4A9638');
+      for (let y = top; y < H; y += 128) for (let x = -20; x < W + 20; x += 128) ctx.drawImage(grass, x, y);
+      for (let k = 0; k < 9; k++) {
+        const y0 = top + Math.pow(k / 9, 1.6) * (H - top), y1 = top + Math.pow((k + 1) / 9, 1.6) * (H - top);
+        ctx.fillStyle = k % 2 ? 'rgba(255,255,255,.1)' : 'rgba(0,40,0,.06)'; ctx.fillRect(-20, y0, W + 40, y1 - y0);
+      }
+      const depth = ctx.createLinearGradient(0, top, 0, H); depth.addColorStop(0, 'rgba(255,255,220,.12)'); depth.addColorStop(1, 'rgba(0,30,0,.28)');
+      ctx.fillStyle = depth; ctx.fillRect(-20, top, W + 40, H - top + 20);
+      // box lines
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
+      const bl = g.x - W * 0.04, br = g.x + g.w + W * 0.04, boxY = top + (H - top) * 0.32;
+      ctx.beginPath(); ctx.moveTo(-10, top + 2); ctx.lineTo(W + 10, top + 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bl + 30, top + 2); ctx.lineTo(bl - 4, boxY); ctx.lineTo(br + 4, boxY); ctx.lineTo(br - 30, top + 2); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.84 + 14, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      // net (back panel, side panels)
+      const back = { x: g.x + 18, y: g.y - 10, w: g.w - 36, h: g.h * 0.9 };
+      ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+      const bulge = S.net ? Math.max(0, 1 - S.net.t * 1.6) * Math.sin(S.net.t * 22) * 6 : 0;
+      for (let k = 0; k <= 16; k++) {
+        const x = back.x + back.w * k / 16;
+        ctx.beginPath(); ctx.moveTo(x, back.y);
+        ctx.quadraticCurveTo(x + (S.net ? (x - S.net.x) * 0.03 * bulge : 0), back.y + back.h / 2, x, g.y + g.h); ctx.stroke();
+      }
+      for (let k = 0; k <= 8; k++) {
+        const y = back.y + (g.y + g.h - back.y) * k / 8;
+        ctx.beginPath(); ctx.moveTo(back.x, y); ctx.quadraticCurveTo(back.x + back.w / 2, y + bulge, back.x + back.w, y); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(back.x, back.y); ctx.moveTo(g.x + g.w, g.y); ctx.lineTo(back.x + back.w, back.y);
+      ctx.moveTo(g.x, g.y + g.h); ctx.lineTo(back.x, g.y + g.h); ctx.moveTo(g.x + g.w, g.y + g.h); ctx.lineTo(back.x + back.w, g.y + g.h); ctx.stroke();
     }
-    // box lines
-    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
-    const bl = g.x - W * 0.04, br = g.x + g.w + W * 0.04, boxY = top + (H - top) * 0.32;
-    ctx.beginPath(); ctx.moveTo(-10, top + 2); ctx.lineTo(W + 10, top + 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(bl + 30, top + 2); ctx.lineTo(bl - 4, boxY); ctx.lineTo(br + 4, boxY); ctx.lineTo(br - 30, top + 2); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.84 + 14, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
-    // net (back panel, side panels)
-    const back = { x: g.x + 18, y: g.y - 10, w: g.w - 36, h: g.h * 0.9 };
-    ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(g.x, g.y, g.w, g.h);
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
-    const bulge = S.net ? Math.max(0, 1 - S.net.t * 1.6) * Math.sin(S.net.t * 22) * 6 : 0;
-    for (let k = 0; k <= 16; k++) {
-      const x = back.x + back.w * k / 16;
-      ctx.beginPath(); ctx.moveTo(x, back.y);
-      ctx.quadraticCurveTo(x + (S.net ? (x - S.net.x) * 0.03 * bulge : 0), back.y + back.h / 2, x, g.y + g.h); ctx.stroke();
-    }
-    for (let k = 0; k <= 8; k++) {
-      const y = back.y + (g.y + g.h - back.y) * k / 8;
-      ctx.beginPath(); ctx.moveTo(back.x, y); ctx.quadraticCurveTo(back.x + back.w / 2, y + bulge, back.x + back.w, y); ctx.stroke();
-    }
-    ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(back.x, back.y); ctx.moveTo(g.x + g.w, g.y); ctx.lineTo(back.x + back.w, back.y);
-    ctx.moveTo(g.x, g.y + g.h); ctx.lineTo(back.x, g.y + g.h); ctx.moveTo(g.x + g.w, g.y + g.h); ctx.lineTo(back.x + back.w, g.y + g.h); ctx.stroke();
     // zone targets
     if (!S.anim && !changingTurn) for (let z = 0; z < 6; z++) {
       const [cx, cy] = center(z), pulse = 1 + Math.sin(S.t * 4 + z) * 0.06;
@@ -589,11 +634,13 @@ HK.screens.g_penalty = (el, p) => {
       if (!FX.sprite(ctx, art.lion, 0, 0, ksize, { shadow: false })) drawKeeperKid(ctx, 0, -ksize * 0.45, ksize, null, '#3A4D80', 0, S.t);
       ctx.restore();
     }
-    // posts and crossbar
-    const post = ctx.createLinearGradient(0, 0, 10, 0); post.addColorStop(0, '#DDE3EA'); post.addColorStop(0.5, '#FFFFFF'); post.addColorStop(1, '#AEB8C4');
-    ctx.fillStyle = post; ctx.fillRect(g.x - 5, g.y - 5, 10, g.h + 5); ctx.fillRect(g.x + g.w - 5, g.y - 5, 10, g.h + 5);
-    const bar = ctx.createLinearGradient(0, g.y - 5, 0, g.y + 5); bar.addColorStop(0, '#fff'); bar.addColorStop(1, '#AEB8C4');
-    ctx.fillStyle = bar; ctx.fillRect(g.x - 5, g.y - 5, g.w + 10, 10);
+    // posts and crossbar (the stadium photo has its own)
+    if (!photo) {
+      const post = ctx.createLinearGradient(0, 0, 10, 0); post.addColorStop(0, '#DDE3EA'); post.addColorStop(0.5, '#FFFFFF'); post.addColorStop(1, '#AEB8C4');
+      ctx.fillStyle = post; ctx.fillRect(g.x - 5, g.y - 5, 10, g.h + 5); ctx.fillRect(g.x + g.w - 5, g.y - 5, 10, g.h + 5);
+      const bar = ctx.createLinearGradient(0, g.y - 5, 0, g.y + 5); bar.addColorStop(0, '#fff'); bar.addColorStop(1, '#AEB8C4');
+      ctx.fillStyle = bar; ctx.fillRect(g.x - 5, g.y - 5, g.w + 10, 10);
+    }
     // ball
     let bx = W / 2, by = H * 0.84, bs = Math.min(30, W * 0.075), spin = 0, shadowY = by + bs;
     if (S.anim) {
@@ -613,6 +660,10 @@ HK.screens.g_penalty = (el, p) => {
     drawBall(ctx, bx, by, bs, spin);
     ps.draw(ctx);
     ctx.restore();
+    /* Afternoon sun over the stadium, with a shadow of a cloud passing over the pitch. */
+    if (!perf.low) FX.cloudShadows(ctx, W, H, S.t, 0, { dir: 'x', top: g.y + g.h * 0.82, alpha: 0.14 });
+    FX.sunlight(ctx, W, H, { warm: 0.16 });
+    if (!perf.low) FX.sunRays(ctx, W, H, S.t, { alpha: 0.16 });
     // big message
     if (S.big && S.big.t < 1.2) {
       const k = Math.min(1, S.big.t * 4), sc = 0.6 + 0.4 * k + Math.sin(S.big.t * 8) * 0.03;
@@ -668,6 +719,7 @@ HK.screens.g_bubbles = (el, p) => {
       let n = nodes.get(b.id);
       if (!n) {
         n = document.createElement('button'); n.className = 'bubble'; n.style.setProperty('--bc', PAL[b.c]);
+        n.style.setProperty('--wd', (-(b.id * 0.37) % 3).toFixed(2) + 's');
         n.setAttribute('aria-label', 'Bubble'); n.dataset.id = b.id; board.appendChild(n); nodes.set(b.id, n);
         n.onclick = () => { for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (grid[x][y]?.id === b.id) return pop(x, y, n); };
       }
@@ -692,6 +744,9 @@ HK.screens.g_bubbles = (el, p) => {
         Sfx.tone(520 + i * 40, 0.06, 'sine', 0.1);
         FX.burstFrom(n, { n: 8, colors: [PAL[b.c], '#fff'], round: true, dist: 46, size: 8, ms: 500 });
         n.classList.add('popped'); setTimeout(() => n.remove(), 260);
+        const ring = document.createElement('span'); ring.className = 'bub-ring';
+        ring.style.cssText = `width:${n.style.width};height:${n.style.height};transform:${n.style.transform};--bc:${PAL[b.c]}`;
+        board.appendChild(ring); setTimeout(() => ring.remove(), 560);
       }, i * 35);
     });
     Sfx.pop();

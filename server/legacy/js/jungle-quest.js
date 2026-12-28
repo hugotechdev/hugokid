@@ -18,9 +18,10 @@ var __spreadValues = (a, b) => {
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 const JUNGLE_REGIONS = [
-  { name: "Forest Trail", landmark: "Forest fork", photo: 0, ground: ["#835c3c", "#513b26"], verge: ["#42614e", "#1a3024"], surface: "earth" },
-  { name: "River Crossing", landmark: "River bridge", photo: 1, ground: ["#886247", "#4b3524"], verge: ["#3e7162", "#183a39"], surface: "wood" },
-  { name: "Cave Passage", landmark: "Cave gate", photo: 2, ground: ["#67655d", "#3b3a39"], verge: ["#4a5243", "#282e29"], surface: "stone" }
+  /* vx, vy: where the trail meets the distance in the photo, as a share of its width and height. */
+  { name: "Forest Trail", landmark: "Forest fork", photo: 0, scene: "forest", vx: 0.47, vy: 0.47, surface: "earth" },
+  { name: "River Crossing", landmark: "River bridge", photo: 1, scene: "river", vx: 0.5, vy: 0.37, surface: "wood" },
+  { name: "Cave Passage", landmark: "Cave gate", photo: 2, scene: "cave", vx: 0.6, vy: 0.5, surface: "stone" }
 ];
 const JUNGLE_VIEW = 86;
 const JUNGLE_PLAYER_DEPTH = 17;
@@ -70,36 +71,31 @@ function jungleTrail(group, episode, leg, length) {
   }
   return items;
 }
-function jungleSurface() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  for (let i = 0; i < 3400; i++) {
-    ctx.fillStyle = i % 3 ? "#eedac230" : "#1b120e58";
-    ctx.fillRect(rnd(128), rnd(128), 1 + rnd(3), 1 + rnd(2));
-  }
-  return canvas;
+const junglePerf = FX.perf();
+function jungleBackdrop(ctx, image, width, height, vx, vy, zoom, shift) {
+  const base = Math.max(width / image.width, height / image.height);
+  const s = base * zoom;
+  const px = vx * image.width, py = vy * image.height;
+  ctx.drawImage(image, width * vx - px * s + shift, height * vy - py * s, image.width * s, image.height * s);
 }
 function drawJungle(ctx, width, height, state, region, art, reduceMotion) {
   if (!width || !height) return;
-  const horizon = height * 0.35;
+  const background = art.scenes[region.scene];
+  const image = background.naturalWidth ? background : null;
+  const base = image ? Math.max(width / image.width, height / image.height) : 1;
+  const offX = image ? (width - image.width * base) / 2 : 0, offY = image ? (height - image.height * base) / 2 : 0;
+  const vxScreen = image ? (offX + region.vx * image.width * base) / width : 0.5;
+  const horizon = image ? offY + region.vy * image.height * base : height * 0.4;
   const roadBottom = height * 1.04;
   const project = (lane, depth) => {
     const t = Math.max(0, Math.min(1, 1 - depth / JUNGLE_VIEW));
     const perspective = Math.pow(t, 1.72);
+    const center = width * (vxScreen + (0.5 - vxScreen) * perspective);
     return {
-      x: width * 0.5 + lane * width * (0.041 + 0.248 * perspective),
+      x: center + lane * width * (0.03 + 0.26 * perspective),
       y: horizon + (roadBottom - horizon) * perspective,
-      scale: 0.105 + 0.895 * perspective
+      scale: 0.1 + 0.9 * perspective
     };
-  };
-  const polygon = (color, points) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    ctx.closePath();
-    ctx.fill();
   };
   const ellipse = (color, x, y, rx, ry) => {
     ctx.fillStyle = color;
@@ -107,99 +103,49 @@ function drawJungle(ctx, width, height, state, region, art, reduceMotion) {
     ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   };
-  const background = art.scenes[region.photo];
-  ctx.fillStyle = "#253c31";
+  const drawSprite = (img, x, y, h, flip) => {
+    if (!img.naturalWidth) return;
+    const w = h * img.naturalWidth / img.naturalHeight;
+    if (flip) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, -w / 2, -h, w, h);
+      ctx.restore();
+    } else ctx.drawImage(img, x - w / 2, y - h, w, h);
+  };
+  const rich = !junglePerf.low && !reduceMotion;
+  ctx.fillStyle = "#1f3327";
   ctx.fillRect(0, 0, width, height);
-  if (background.naturalWidth) {
-    const imageHeight = horizon + height * 0.23;
-    const scale = Math.max(width / background.width, imageHeight / background.height) * 1.04;
-    ctx.drawImage(
-      background,
-      (width - background.width * scale) / 2 - state.position * width * 0.014,
-      (imageHeight - background.height * scale) * 0.27,
-      background.width * scale,
-      background.height * scale
-    );
-  }
-  const verge = ctx.createLinearGradient(0, horizon, 0, height);
-  verge.addColorStop(0, region.verge[0] + "00");
-  verge.addColorStop(0.29, region.verge[0]);
-  verge.addColorStop(1, region.verge[1]);
-  ctx.fillStyle = verge;
-  ctx.fillRect(0, horizon, width, height - horizon);
-  const ground = ctx.createLinearGradient(0, horizon, 0, height);
-  ground.addColorStop(0, region.ground[0]);
-  ground.addColorStop(1, region.ground[1]);
-  const farLeft = project(-1.58, JUNGLE_VIEW);
-  const farRight = project(1.58, JUNGLE_VIEW);
-  const nearLeft = project(-1.58, 0);
-  const nearRight = project(1.58, 0);
-  polygon(ground, [[farLeft.x, horizon], [farRight.x, horizon], [nearRight.x, roadBottom], [nearLeft.x, roadBottom]]);
-  for (let tick = Math.floor((state.travel + JUNGLE_VIEW) / 3); tick >= Math.ceil(state.travel / 3); tick--) {
-    const depth = tick * 3 - state.travel;
-    const edge = project(1.58, depth);
-    const opposite = project(-1.58, depth);
-    const step = Math.max(1, project(0, depth - 3).y - edge.y + 1);
-    const strip = tick % 32 * 4;
-    ctx.drawImage(art.surface, 0, strip, 128, 4, opposite.x, edge.y, edge.x - opposite.x, step);
-    if (region.surface === "wood") {
-      ctx.fillStyle = "#291a1590";
-      ctx.fillRect(opposite.x, edge.y, edge.x - opposite.x, edge.scale * 3);
-      ctx.fillStyle = "#f4cf964a";
-      ctx.fillRect(opposite.x, edge.y + edge.scale * 3, edge.x - opposite.x, edge.scale * 2);
+  if (image) {
+    const shift = -state.position * width * 0.02;
+    const vx = vxScreen, vy = horizon / height;
+    if (rich) {
+      const phase = state.travel / 34 % 1;
+      const zoomOf = (p) => Math.pow(1.45, p);
+      const older = (phase + 0.5) % 1;
+      const weight = (p) => Math.sin(Math.PI * p);
+      jungleBackdrop(ctx, image, width, height, vx, vy, zoomOf(older), shift);
+      ctx.globalAlpha = weight(phase) / (weight(phase) + weight(older) + 1e-6);
+      jungleBackdrop(ctx, image, width, height, vx, vy, zoomOf(phase), shift);
+      ctx.globalAlpha = 1;
     } else {
-      for (const lane of [-0.51, 0.51]) {
-        const track = project(lane, depth);
-        ellipse("#2c211924", track.x, track.y, width * 0.051 * track.scale, step * 0.55);
-      }
-      for (const seed of [7, 13, 29, 41, 57]) {
-        const point = project((tick * seed + seed) % 91 / 33 - 1.36, depth);
-        const size2 = (1 + (tick + seed) % 5) * point.scale;
-        ellipse(seed % 3 ? "#25252545" : "#e1c59a55", point.x, point.y, size2 * 1.6, Math.max(0.4, size2 * 0.34));
-      }
+      jungleBackdrop(ctx, image, width, height, vx, vy, 1.02 + 0.02 * Math.sin(state.travel * 0.4), shift);
     }
-    for (const side of [-1, 1]) {
-      const position = project(side * (1.6 + tick % 4 * 0.11), depth);
-      const { x, y, scale } = position;
-      if (region.surface === "wood") {
-        const water = project(side * (1.89 + tick % 3 * 0.18), depth);
-        const ripple = (3 + tick % 9) * scale;
-        ellipse("#92c4b680", water.x, water.y + tick % 5 * scale, ripple, Math.max(0.35, scale * 1.15));
-        ctx.fillStyle = "#754831";
-        ctx.fillRect(x - scale * 2, y - scale * 38, scale * 5, scale * 38);
-        ctx.fillStyle = "#dbb281";
-        ctx.fillRect(x - scale * 2, y - scale * 38, scale * 5, scale * 3);
-        continue;
-      }
-      if (tick % 2 === 0 && region.surface === "earth") {
-        const size2 = (25 + tick % 5 * 7) * scale;
-        polygon("#172d23", [[x - size2 * 0.4, y], [x - size2 * 0.55, y - size2 * 0.65], [x, y - size2 * 0.35], [x + size2 * 0.24, y - size2], [x + size2 * 0.43, y - size2 * 0.26], [x + size2 * 0.64, y - size2 * 0.58], [x + size2 * 0.45, y]]);
-        polygon("#58744a", [[x, y - size2 * 0.18], [x + size2 * 0.22, y - size2 * 0.92], [x + size2 * 0.28, y - size2 * 0.37]]);
-        polygon("#749463", [[x - size2 * 0.12, y], [x - size2 * 0.43, y - size2 * 0.57], [x - size2 * 0.09, y - size2 * 0.26]]);
-      } else {
-        ellipse("#222b27", x, y, 11 * scale, 5 * scale);
-        ellipse("#657369", x - 3 * scale, y - 4 * scale, 6 * scale, 4 * scale);
+  }
+  const plants = art.plants, sideRocks = region.surface === "stone";
+  if (region.surface !== "wood") {
+    for (let tick = Math.floor((state.travel + JUNGLE_VIEW) / 6); tick >= Math.ceil(state.travel / 6); tick--) {
+      const depth = tick * 6 - state.travel;
+      if (sideRocks && depth > JUNGLE_VIEW * 0.45) continue;
+      for (const side of [-1, 1]) {
+        if ((tick + (side > 0 ? 1 : 0)) % 2) continue;
+        const at = project(side * ((sideRocks ? 2.35 : 1.85) + tick * 13 % 5 * 0.12), depth);
+        if (sideRocks && tick % 3 === 0) drawSprite(art.rock, at.x, at.y, 70 * at.scale, side < 0);
+        else drawSprite(plants[(tick + (side > 0 ? 1 : 0)) % plants.length], at.x, at.y, (120 + tick * 7 % 4 * 26) * at.scale, tick % 2 === 0);
       }
     }
   }
-  if (region.surface === "wood") {
-    ctx.lineWidth = Math.max(2, width * 0.012);
-    ctx.strokeStyle = "#69452c";
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      for (let depth = JUNGLE_VIEW; depth >= 0; depth -= 2) {
-        const p = project(side * 1.62, depth);
-        if (depth === JUNGLE_VIEW) ctx.moveTo(p.x, p.y - 36 * p.scale);
-        else ctx.lineTo(p.x, p.y - 36 * p.scale);
-      }
-      ctx.stroke();
-    }
-  }
-  const shade = ctx.createLinearGradient(0, horizon, 0, horizon + height * 0.13);
-  shade.addColorStop(0, region.verge[0] + "8a");
-  shade.addColorStop(1, region.verge[0] + "00");
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, horizon, width, height * 0.13);
   for (const item of [...state.items].reverse()) {
     const depth = JUNGLE_PLAYER_DEPTH + item.distance - state.distance;
     if (item.done || depth < 0 || depth > JUNGLE_VIEW) continue;
@@ -211,18 +157,11 @@ function drawJungle(ctx, width, height, state, region, art, reduceMotion) {
       ellipse("#ffcc49", x - size2 * 0.04, y - size2 * 0.51, size2 * 0.22, size2 * 0.29);
       ellipse("#fff4a7", x - size2 * 0.11, y - size2 * 0.63, size2 * 0.056, size2 * 0.11);
     } else if (item.kind === "rock") {
-      ellipse("#17161488", x, y, size2 * 0.72, size2 * 0.12);
-      polygon("#3e4643", [[x - size2 * 0.64, y], [x - size2 * 0.55, y - size2 * 0.39], [x - size2 * 0.19, y - size2 * 0.65], [x + size2 * 0.36, y - size2 * 0.58], [x + size2 * 0.61, y - size2 * 0.28], [x + size2 * 0.68, y]]);
-      polygon("#899386", [[x - size2 * 0.55, y - size2 * 0.39], [x - size2 * 0.19, y - size2 * 0.65], [x + size2 * 0.36, y - size2 * 0.58], [x + size2 * 0.13, y - size2 * 0.32], [x - size2 * 0.28, y - size2 * 0.25]]);
+      FX.softShadow(ctx, x, y - size2 * 0.05, size2 * 1.9, size2 * 0.34, 0.45);
+      drawSprite(art.rock, x, y + size2 * 0.04, size2 * 1.25);
     } else {
-      ellipse("#19110f99", x, y, size2 * 0.82, size2 * 0.13);
-      ctx.fillStyle = "#65412a";
-      rr(ctx, x - size2 * 0.73, y - size2 * 0.37, size2 * 1.46, size2 * 0.35, size2 * 0.13);
-      ctx.fill();
-      ctx.fillStyle = "#a87544";
-      ctx.fillRect(x - size2 * 0.54, y - size2 * 0.3, size2 * 1.06, size2 * 0.075);
-      ellipse("#d3a36c", x + size2 * 0.61, y - size2 * 0.19, size2 * 0.16, size2 * 0.18);
-      ellipse("#8d5836", x + size2 * 0.61, y - size2 * 0.19, size2 * 0.07, size2 * 0.1);
+      FX.softShadow(ctx, x, y - size2 * 0.05, size2 * 1.7, size2 * 0.3, 0.45);
+      drawSprite(art.log, x, y + size2 * 0.04, size2 * 0.95);
     }
   }
   const gateDepth = state.length - state.distance + JUNGLE_PLAYER_DEPTH;
@@ -275,6 +214,21 @@ function drawJungle(ctx, width, height, state, region, art, reduceMotion) {
     ctx.drawImage(art.guardian, -guardianSize * ratio / 2, -guardianSize, guardianSize * ratio, guardianSize);
     ctx.restore();
   }
+  if (rich) {
+    const t = state.travel * 0.07;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 10; i++) {
+      const fx = (i * 71 + t * (6 + i % 4) * 9) % (width + 40) - 20;
+      const fy = horizon * (0.5 + i * 37 % 100 / 100 * 1.2) + Math.sin(t * 3 + i) * 14;
+      const glow = 0.45 + 0.55 * Math.sin(t * 6 + i * 1.7);
+      ctx.fillStyle = "rgba(255,240,170,".concat(0.45 * glow, ")");
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.4 + i % 3 * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 HK.screens.g_jungle = (el, { level } = {}) => {
   var _a;
@@ -290,9 +244,11 @@ HK.screens.g_jungle = (el, { level } = {}) => {
     return image;
   };
   const art = {
-    scenes: JUNGLE_REGIONS.map((region2) => asset("img/life/quest-" + region2.photo + ".webp")),
+    scenes: Object.fromEntries(JUNGLE_REGIONS.map((region2) => [region2.scene, asset("img/real/jungle-bg-" + region2.scene + ".webp")])),
     guardian: asset("img/life/jungle-guardian.webp"),
-    surface: jungleSurface(),
+    plants: ["fern", "broadleaf", "bush"].map((name) => asset("img/real/jungle-plant-" + name + ".webp")),
+    rock: asset("img/real/jungle-rock.webp"),
+    log: asset("img/real/jungle-log.webp"),
     runners: /* @__PURE__ */ new Map()
   };
   function selectRunner({ id, name }) {
@@ -541,6 +497,7 @@ HK.screens.g_jungle = (el, { level } = {}) => {
   const stop = loopRun((dt) => {
     if (document.hidden || kit.ended) return;
     if (!kit.paused) advance(dt);
+    junglePerf.tick(dt);
     drawJungle(board.ctx, board.W, board.H, state, region, art, reduced);
   });
   return () => {

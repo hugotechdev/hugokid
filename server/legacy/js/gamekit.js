@@ -144,6 +144,14 @@ const GK = {
     el.classList.add("game-world", "scene-" + GAME_SCENES[id]);
     el.innerHTML = '\n      <div class="topbar game-topbar" style="--game-color:'.concat(gm.color, '">\n        <button class="icon-btn" id="gk-back" aria-label="Back">').concat(icon("back"), '</button>\n        <span class="game-medal" aria-hidden="true">').concat(icon(gm.icon, 21), '</span>\n        <div class="grow"><h1 style="font-size:19px">').concat(esc(gm.name), '</h1><div class="sub">Episode ').concat(level, " of ").concat(maxLevel, " · ").concat(esc(episode.topic), '</div></div>\n        <button class="icon-btn" id="gk-help" aria-label="Game help" style="width:42px;height:42px">').concat(icon("help", 22), '</button>\n        <span class="hud-pill" style="background:#fff"><span style="color:var(--sun-d)">').concat(icon("coin", 18), '</span><span id="gk-coins">0</span></span>\n      </div>\n      <div class="g-body" id="gk-body"></div>');
     const body = $("#gk-body", el);
+    const amb = { bubbles: "water", jungle: "", ocean: "water", speak: "water", memory: "water", rescue: "sun", farm: "sun", bridge: "sun", letters: "sun", faith: "sun", balloons: "sun", village: "sun", kitchen: "sun", market: "sun", shapes: "sun", robot: "sun" }[id];
+    if (amb && !FX.reduced()) {
+      const layer = document.createElement("div");
+      layer.className = "amb amb-" + amb;
+      layer.setAttribute("aria-hidden", "true");
+      layer.innerHTML = '<i class="amb-glow"></i><i class="amb-rays"></i>' + Array.from({ length: 12 }, (_, i) => '<b style="--i:'.concat(i, ";--x:").concat(i * 37 % 100, "%;--d:").concat(7 + i * 3 % 7, "s;--s:").concat(amb === "water" ? 6 + i * 5 % 12 : 3 + i * 3 % 5, 'px"></b>')).join("");
+      el.insertBefore(layer, el.firstChild);
+    }
     const tick = setInterval(() => {
       if (ended || kit.paused || document.hidden) return;
       acc++;

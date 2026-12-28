@@ -609,7 +609,7 @@
   --scene: url(../img/safari/bg-penalty.webp);
 }
 .scene-bubbles {
-  --scene: url(../img/safari/bg-bubbles.webp);
+  --scene: url(../img/real/bg-bubbles.webp);
 }
 .scene-village {
   --scene: url(../img/safari/bg-village.webp);
@@ -662,13 +662,47 @@
   display: grid;
   place-items: center;
 }
+.game-world.scene-serengeti {
+  --scene: url(../img/real/bg-serengeti.webp);
+}
+.game-world.scene-namba {
+  --scene: url(../img/real/bg-namba.webp);
+}
+.game-world.scene-herufi {
+  --scene: url(../img/real/bg-herufi.webp);
+}
+.game-world.scene-maumbo {
+  --scene: url(../img/real/bg-maumbo.webp);
+}
+.game-world.scene-ziwa {
+  --scene: url(../img/real/bg-ziwa.webp);
+}
+.game-world.scene-soko {
+  --scene: url(../img/real/bg-soko.webp);
+}
+.game-world.scene-roboti {
+  --scene: url(../img/real/bg-roboti.webp);
+}
+.game-world.scene-lugha {
+  --scene: url(../img/real/bg-lugha.webp);
+}
+.game-world.scene-kilimanjaro {
+  --scene: url(../img/real/bg-kilimanjaro.webp);
+}
+.game-world.scene-village {
+  --scene: url(../img/real/bg-village.webp);
+}
+.game-world.scene-kitchen {
+  --scene: url(../img/real/bg-kitchen.webp);
+}
 .game-world {
   background:
     linear-gradient(
       180deg,
-      #f7fbec 11%,
-      rgba(247, 252, 240, .85) 46%,
-      rgba(255, 245, 223, .5)),
+      rgba(247, 251, 236, .72) 0%,
+      rgba(247, 252, 240, .34) 28%,
+      rgba(255, 245, 223, .06) 62%,
+      rgba(255, 245, 223, 0)),
     var(--scene) center bottom / cover,
     #e6f3e8;
 }
@@ -721,8 +755,11 @@
   background-size: cover;
   background-position: center bottom;
 }
+.scene-bubbles {
+  background: var(--scene) center bottom / cover, #7ad6e4;
+}
 .scene-bubbles .g-body {
-  background: var(--scene) center / cover, #7ad6e4;
+  background: none;
 }
 .scene-kitchen .g-body,
 .scene-village .g-body {
@@ -1915,5 +1952,150 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome * {
     animation: none !important;
+  }
+}
+.game-world {
+  isolation: isolate;
+}
+.game-world > .topbar,
+.game-world > .g-body {
+  position: relative;
+  z-index: 1;
+}
+.amb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.amb-glow {
+  position: absolute;
+  left: -30%;
+  top: -25%;
+  width: 110%;
+  height: 70%;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      closest-side,
+      rgba(255, 238, 180, .55),
+      rgba(255, 238, 180, 0));
+  animation: ambGlow 9s ease-in-out infinite alternate;
+}
+.amb-rays {
+  position: absolute;
+  left: -20%;
+  top: -10%;
+  width: 140%;
+  height: 90%;
+  opacity: .5;
+  transform-origin: 15% 0;
+  background:
+    repeating-linear-gradient(
+      105deg,
+      rgba(255, 246, 210, 0) 0,
+      rgba(255, 246, 210, 0) 46px,
+      rgba(255, 246, 210, .38) 60px,
+      rgba(255, 246, 210, 0) 84px,
+      rgba(255, 246, 210, 0) 150px);
+  -webkit-mask-image: linear-gradient(#000, transparent 85%);
+  mask-image: linear-gradient(#000, transparent 85%);
+  animation: ambRays 12s ease-in-out infinite alternate;
+}
+.amb b {
+  position: absolute;
+  left: var(--x);
+  bottom: -20px;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: rgba(255, 250, 220, .9);
+  box-shadow: 0 0 8px rgba(255, 236, 160, .9);
+  animation: ambFloat var(--d) linear infinite;
+  animation-delay: calc(var(--i) * -0.9s);
+}
+.amb-water .amb-glow {
+  background:
+    radial-gradient(
+      closest-side,
+      rgba(200, 245, 255, .5),
+      rgba(200, 245, 255, 0));
+}
+.amb-water .amb-rays {
+  opacity: .45;
+  background:
+    repeating-linear-gradient(
+      100deg,
+      rgba(220, 250, 255, 0) 0,
+      rgba(220, 250, 255, 0) 40px,
+      rgba(220, 250, 255, .42) 54px,
+      rgba(220, 250, 255, 0) 76px,
+      rgba(220, 250, 255, 0) 130px);
+}
+.amb-water b {
+  background:
+    radial-gradient(
+      circle at 35% 30%,
+      rgba(255, 255, 255, .95),
+      rgba(190, 240, 255, .25) 60%,
+      rgba(255, 255, 255, .5));
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: none;
+  animation-name: ambBubble;
+}
+@keyframes ambGlow {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: .85;
+  }
+  to {
+    transform: translate(6%, 4%) scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes ambRays {
+  from {
+    transform: rotate(-2deg);
+    opacity: .32;
+  }
+  to {
+    transform: rotate(3deg);
+    opacity: .55;
+  }
+}
+@keyframes ambFloat {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: .9;
+  }
+  85% {
+    opacity: .7;
+  }
+  100% {
+    transform: translate(30px, -105vh);
+    opacity: 0;
+  }
+}
+@keyframes ambBubble {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: .9;
+  }
+  50% {
+    transform: translate(-10px, -52vh);
+  }
+  100% {
+    transform: translate(12px, -105vh);
+    opacity: 0;
   }
 }
